@@ -29,9 +29,13 @@
   header{position:sticky;top:0;z-index:5;background:rgba(15,15,15,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
     padding:calc(var(--st) + 10px) calc(var(--sr) + 16px) 10px calc(var(--sl) + 16px);display:flex;align-items:center;justify-content:center;min-height:calc(var(--st) + 57px);border-bottom:1px solid var(--line)}
   header h1{font-size:20px;margin:0;font-weight:700;text-align:center}
-  .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:10px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--acc);color:#fff;font-size:14px;font-weight:600}
+  .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:14px;height:30px;padding:0 11px 0 9px;border-radius:15px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+  header.chan h1{max-width:calc(100% - 120px)}
+  .hbtn::before{content:'';width:7px;height:7px;border-radius:4px;background:currentColor}
+  .hbtn.ok{background:rgba(52,199,123,.16);color:#34c77b}
+  .hbtn.off{background:rgba(255,91,91,.16);color:#ff5b5b}
   .hbtn[hidden]{display:none}
-  header h1{max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
+  header h1{max-width:calc(100% - 270px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
   .hback{position:absolute;left:calc(var(--sl) + 10px);bottom:9px;width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center}
   .hback[hidden]{display:none}
   .hback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -815,6 +819,7 @@ function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : TITLES[v];
   $('hBack').hidden = v !== 'channel';
+  document.querySelector('header').classList.toggle('chan', v === 'channel');
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
@@ -825,10 +830,15 @@ function show(v){
 function updateHeader(){
   const b = $('hAction');
   const logged = hasToken();
-  b.hidden = logged; b.textContent = 'Entrar'; b.dataset.act = 'login';
+  // estado do login: verde = conectado, vermelho = desconectado (toque para entrar)
+  b.hidden = current === 'channel'; // na página do canal o espaço fica para o nome
+  b.className = 'hbtn ' + (logged ? 'ok' : 'off');
+  b.textContent = logged ? 'Conectado' : 'Desconectado';
+  b.dataset.act = logged ? '' : 'login';
   $('logoutBtn').hidden = !logged;
 }
 function render(){ updateHeader(); show(current); }
+setInterval(updateHeader, 30000); // o login vence sozinho depois de ~1 h
 
 /* ---------- eventos ---------- */
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if(b) show(b.dataset.v); });
