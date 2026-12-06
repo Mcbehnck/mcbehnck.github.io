@@ -76,6 +76,9 @@
   .ctl .bot{display:flex;align-items:center;gap:10px;padding:0 12px 8px;font-size:13px;font-variant-numeric:tabular-nums}
   .ctl .bot input{flex:1;min-width:0;accent-color:var(--acc);height:28px}
   .ctl .bot button{min-width:40px;height:36px;font-size:14px;font-weight:700}
+  #cCC{opacity:.45;text-decoration:line-through}#cCC.on{opacity:1;text-decoration:none}
+  #ptr{height:0;overflow:hidden;text-align:center;color:var(--mut);font-size:13px;transition:height .15s}
+  #ptr.on{height:34px;line-height:34px}
   .ctl .bot svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   #player.fs{overflow:hidden;background:#000}
   #player.fs .frame{position:fixed;inset:0;aspect-ratio:auto;width:100%;height:100%;z-index:25}
@@ -125,6 +128,7 @@ const NOME_PLAYLIST      = 'Assistir depois';
 
 <main>
   <section class="view on" id="v-home">
+    <div id="ptr">Solte para atualizar</div>
     <div class="bar" id="bar"><i></i></div>
     <div class="list" id="homeList"></div>
   </section>
@@ -173,6 +177,7 @@ const NOME_PLAYLIST      = 'Assistir depois';
         <span id="cTime">0:00</span>
         <input type="range" id="cSeek" min="0" max="1000" value="0" step="1" aria-label="Posição">
         <span id="cDur">0:00</span>
+        <button id="cCC" aria-label="Legendas">CC</button>
         <button id="cRate" aria-label="Velocidade">1x</button>
         <button id="cFs" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
@@ -386,7 +391,8 @@ async function loadHome(force){
   if(!configOk()){ el.innerHTML = '<div class="msg">Cole sua chave de API e seu Client ID no topo do arquivo HTML.</div>'; return; }
   if(!hasToken()){ if(!cache) el.innerHTML = loginMsg('Entre para ver os vídeos dos seus canais.'); else toast('Sessão expirada. Toque em Entrar para atualizar.'); return; }
   if(cache && !force && Date.now() - cache.t < 30*60*1000) return; // cache de 30 min
-  if(homeBusy) return; homeBusy = true;
+  if(homeBusy){ if(force) toast('Já está atualizando…'); return; } homeBusy = true;
+  if(force) toast('Atualizando…');
   if(!cache) el.innerHTML = '<div class="msg">Carregando…</div>';
   try{
     setBar(0.03);
@@ -416,6 +422,7 @@ async function loadHome(force){
     vids = vids.slice(0, MAX_FEED);
     LS.set('feed', { t: Date.now(), items: vids });
     renderList(el, vids, { empty:'Nenhum vídeo recente.' });
+    if(force) toast('Início atualizado');
   }catch(e){
     if(e.auth) el.innerHTML = cache ? el.innerHTML : loginMsg('Sessão expirada.');
     toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message);
@@ -534,6 +541,7 @@ const ICON = {
   pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
 };
 const RATES = [1, 1.25, 1.5, 2, 0.75];
+let ccOn = LS.get('cc', false), ccDone = false;
 let ytp = null, ytReady = !!(window.YT && YT.Player), ytQueue = null, rate = 1, hideT = null, seeking = false, closing = false;
 const pOn = () => $('player').classList.contains('on');
 const pMini = () => $('player').classList.contains('mini');
@@ -543,21 +551,30 @@ window.onYouTubeIframeAPIReady = () => { ytReady = true; if(ytQueue){ const id =
 
 function startVideo(id){
   if(!ytReady){ ytQueue = id; return; }
+  ccDone = false;
   if(ytp){ try{ ytp.loadVideoById(id); ytp.setPlaybackRate(rate); }catch{} return; }
   ytp = new YT.Player('yt', {
     host: 'https://www.youtube-nocookie.com',
     videoId: id, width: '100%', height: '100%',
-    playerVars: { playsinline:1, autoplay:1, rel:0, controls:0, fs:0, disablekb:1, modestbranding:1, iv_load_policy:3, origin: location.origin },
+    playerVars: { cc_load_policy:0, hl:'pt-BR', playsinline:1, autoplay:1, rel:0, controls:0, fs:0, disablekb:1, modestbranding:1, iv_load_policy:3, origin: location.origin },
     events: {
       onReady: e => { try{ e.target.setPlaybackRate(rate); e.target.playVideo(); }catch{} },
       onStateChange: e => {
         // até o vídeo tocar pela 1ª vez, o toque vai direto pro YouTube (caso o iPhone bloqueie o autoplay)
-        if(e.data === 1){ $('frame').classList.add('armed'); hideSoon(); }
+        if(e.data === 1){ $('frame').classList.add('armed'); hideSoon(); if(!ccDone){ ccDone = true; applyCC(); setTimeout(applyCC, 1500); } }
         if(e.data === 0 || e.data === 2) showCtl(true);
         updIcons();
       }
     }
   });
+}
+function applyCC(){
+  if(!ytp) return;
+  try{
+    if(ccOn){ ytp.loadModule('captions'); }
+    else { ytp.unloadModule('captions'); ytp.unloadModule('cc'); }
+  }catch{}
+  $('cCC').classList.toggle('on', ccOn);
 }
 function updIcons(){
   const ic = isPlaying() ? ICON.pause : ICON.play;
@@ -739,6 +756,7 @@ $('ctl').addEventListener('click', e => { if(e.target === $('ctl') || e.target.c
 $('cPlay').addEventListener('click', () => { togglePlay(); showCtl(); });
 $('cBack').addEventListener('click', () => skip(-10));
 $('cFwd').addEventListener('click', () => skip(10));
+$('cCC').addEventListener('click', () => { ccOn = !ccOn; LS.set('cc', ccOn); applyCC(); showCtl(); toast(ccOn ? 'Legendas ligadas' : 'Legendas desligadas'); });
 $('cRate').addEventListener('click', () => {
   rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
   $('cRate').textContent = rate + 'x';
@@ -762,6 +780,26 @@ $('pSave').addEventListener('click', async () => {
   await toggleSave(playing);
   b.disabled = false; updateSaveBtn();
 });
+
+/* puxar para baixo no Início = atualizar */
+(function(){
+  let y0 = null, pull = 0;
+  document.addEventListener('touchstart', e => {
+    y0 = (current === 'home' && window.scrollY <= 0 && !(pOn() && !pMini()) && e.touches.length === 1) ? e.touches[0].clientY : null; pull = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if(y0 === null) return;
+    pull = e.touches[0].clientY - y0;
+    $('ptr').classList.toggle('on', pull > 70);
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if(y0 !== null && pull > 70){
+      if(!hasToken()) toast('Sessão expirada. Toque em Entrar no topo.');
+      else loadHome(true);
+    }
+    y0 = null; pull = 0; $('ptr').classList.remove('on');
+  });
+})();
 
 /* ---------- início ---------- */
 render();
