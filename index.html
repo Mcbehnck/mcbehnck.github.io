@@ -95,9 +95,16 @@
   button:active{opacity:.65}
   .thumb{transition:transform .18s ease}
   .thumb:active{transform:scale(.98)}
+  /* celular deitado: o site continua usável; vídeo cabe na altura e as listas viram 2 colunas */
+  @media (orientation: landscape){
+    #player:not(.mini) .frame{width:min(100%, calc((var(--H,100vh) - 64px) * 16 / 9));margin:0 auto}
+  }
+  @media (min-width: 700px){
+    .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}
+  }
   @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
   #player .top{padding:calc(var(--st) + 6px) calc(var(--sr) + 8px) 6px calc(var(--sl) + 8px);display:flex;justify-content:space-between;align-items:center}
-  #player .top button{width:40px;height:40px;border-radius:20px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center}
+  #player .top button{width:40px;height:40px;border-radius:20px;background:var(--soft);color:var(--acc);display:flex;align-items:center;justify-content:center}
   #player .top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;flex:none;overflow:hidden}
   .frame iframe{width:100%;height:100%;border:0;display:block}
@@ -665,12 +672,11 @@ function togglePlay(){
   // se o iPhone não deixar tocar pelo mini player, abre o player para tocar direto no YouTube
   setTimeout(() => { let st = -1; try{ st = ytp.getPlayerState(); }catch{} if(st !== 1 && st !== 3 && pMini()){ expand(); toast('Toque no vídeo para dar play'); } }, 1500);
 }
-/* celular deitado = vídeo em tela cheia */
+/* tamanho da tela (usado no layout deitado) */
 function layoutPlayer(){
   const W = window.innerWidth, H = window.innerHeight;
   document.documentElement.style.setProperty('--W', W + 'px');
   document.documentElement.style.setProperty('--H', H + 'px');
-  $('player').classList.toggle('fs', pOn() && !pMini() && W > H);
 }
 window.addEventListener('resize', layoutPlayer);
 window.addEventListener('orientationchange', () => { layoutPlayer(); setTimeout(layoutPlayer, 300); setTimeout(layoutPlayer, 800); });
