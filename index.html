@@ -120,6 +120,10 @@
   .pinfo .sub{font-size:14px}
   .save{margin-top:16px;min-height:44px;padding:0 20px;border-radius:22px;background:var(--card);font-weight:600;display:inline-flex;align-items:center;gap:8px}
   .save.on{background:var(--tx);color:#000}
+  .pbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .prem{margin:28px 0 0;padding:14px;border-radius:14px;background:var(--card);font-size:13px;color:var(--mut)}
+  .prem b{color:var(--tx);font-size:15px;display:block;margin-bottom:4px}
+  .prem button{margin-top:10px;min-height:40px;padding:0 16px;border-radius:20px;background:var(--tx);color:#000;font-weight:600}
   #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
   #toast.on{opacity:1}
 </style>
@@ -168,6 +172,7 @@ const NOME_PLAYLIST      = 'Assistir depois';
     <div class="subtools"><input type="search" id="subQ" placeholder="Filtrar canais" autocomplete="off"></div>
     <p class="hint" id="subHint"></p>
     <div id="subList"></div>
+    <div class="prem"><b>YouTube Premium (sem anúncios)</b>Para o player reconhecer seu Premium, entre na sua conta do YouTube por aqui uma vez. O app da tela de início tem login separado do Safari.<br><button id="ytLogin">Entrar no YouTube</button></div>
     <button class="logout" id="logoutBtn" hidden>Sair da conta Google</button>
   </section>
 
@@ -215,7 +220,7 @@ const NOME_PLAYLIST      = 'Assistir depois';
   <div class="pinfo">
     <h2 id="pTitle"></h2>
     <div class="sub" id="pChannel"></div>
-    <button class="save" id="pSave"></button>
+    <div class="pbtns"><button class="save" id="pSave"></button><button class="save" id="pApp">Abrir no app do YouTube</button></div>
     <div id="recList"></div>
   </div>
 </div>
@@ -643,7 +648,7 @@ function startVideo(id){
   ccDone = false;
   if(ytp){ try{ ytp.loadVideoById(id); ytp.setPlaybackRate(rate); }catch{} return; }
   ytp = new YT.Player('yt', {
-    host: 'https://www.youtube-nocookie.com',
+    host: 'https://www.youtube.com', // youtube.com (sem o 'nocookie') para o YouTube reconhecer o Premium
     videoId: id, width: '100%', height: '100%',
     playerVars: { cc_load_policy:0, hl:'pt-BR', playsinline:1, autoplay:1, rel:0, controls:0, fs:0, disablekb:1, modestbranding:1, iv_load_policy:3, origin: location.origin },
     events: {
@@ -831,6 +836,15 @@ $('hAction').addEventListener('click', () => {
   if(a === 'login') login();
 });
 $('logoutBtn').addEventListener('click', () => { if(confirm('Sair da conta Google?')) logout(); });
+$('ytLogin').addEventListener('click', () => {
+  window.open('https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=' +
+    encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&next=%2F'), '_blank');
+});
+$('pApp').addEventListener('click', () => {
+  if(!playing) return;
+  let t = 0; try{ t = Math.floor(ytp?.getCurrentTime?.() || 0); ytp?.pauseVideo(); }catch{}
+  location.href = 'youtube://www.youtube.com/watch?v=' + encodeURIComponent(playing.id) + (t ? '&t=' + t + 's' : '');
+});
 $('searchForm').addEventListener('submit', e => {
   e.preventDefault();
   const q = $('q').value.trim(); if(!q) return;
