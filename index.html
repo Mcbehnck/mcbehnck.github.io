@@ -60,6 +60,9 @@
   .subrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
   .subrow img,.subrow .av{width:44px;height:44px;border-radius:22px;flex:none;background:var(--card);object-fit:cover}
   .subrow .nm{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chres{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .chres .subrow{cursor:pointer}
+  .chres .subrow img,.chres .subrow .av{width:56px;height:56px;border-radius:28px}
   .subrow .nm small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
   .sw{position:relative;width:46px;height:28px;border-radius:14px;background:#3a3a3a;flex:none;transition:background .15s}
   .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:#fff;transition:left .15s}
@@ -193,7 +196,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 
   <section class="view" id="v-search">
     <form class="s" id="searchForm" autocomplete="off">
-      <input type="search" id="q" placeholder="Buscar vídeos" enterkeyhint="search">
+      <input type="search" id="q" placeholder="Buscar vídeos e canais" enterkeyhint="search">
       <button class="ibtn sbtn" type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     </form>
     <p class="hint">Cada busca gasta 100 unidades da cota diária (10.000).</p>
@@ -790,20 +793,50 @@ $('pChan').addEventListener('click', () => {
 
 /* ---------- Busca (só ao confirmar) ---------- */
 let lastSearch = (() => { try{ return JSON.parse(sessionStorage.getItem('busca')||'null'); }catch{ return null; } })();
+/* Canais encontrados na busca: aparecem no topo, tocar abre a página do canal (onde dá para se inscrever) */
+function chResHTML(chs){
+  if(!chs?.length) return '';
+  const subs = new Set(LS.get('subs', { items: [] }).items.map(x => x.cid));
+  return '<div class="chres">' + chs.map(c => `<div class="subrow" data-ch="${esc(c.cid)}" data-name="${esc(c.title)}">
+      ${c.thumb ? `<img loading="lazy" src="${esc(c.thumb)}" alt="">` : '<span class="av"></span>'}
+      <div class="nm">${esc(c.title)}<small>${esc([c.subs, subs.has(c.cid) ? 'Inscrito' : ''].filter(Boolean).join(' · ') || 'Canal')}</small></div>
+    </div>`).join('') + '</div>';
+}
+function renderSearch(el, s){
+  const vids = s.items || [], chs = s.channels || [];
+  if(!vids.length && !chs.length){ el.innerHTML = '<div class="msg">Nenhum resultado.</div>'; return; }
+  el.innerHTML = chResHTML(chs) + (vids.length ? listHTML(vids, {}) : '');
+}
 async function doSearch(q){
   const el = $('searchList');
   if(!configOk()){ el.innerHTML = '<div class="msg">Configure a chave de API no topo do arquivo.</div>'; return; }
   el.innerHTML = '<div class="msg">Buscando…</div>';
   try{
-    const j = await yt('search', { part:'snippet', type:'video', q, maxResults: 25, safeSearch:'none' }, { auth: hasToken() ? true : false });
-    const ids = (j.items || []).map(i => i.id.videoId).filter(Boolean);
-    const vids = await details(ids);
-    lastSearch = { q, items: vids };
+    // uma busca só (100 unidades) traz vídeos e canais juntos
+    const j = await yt('search', { part:'snippet', type:'video,channel', q, maxResults: 30, safeSearch:'none' }, { auth: hasToken() ? true : false });
+    const items = j.items || [];
+    const ids = items.filter(i => i.id.kind === 'youtube#video').map(i => i.id.videoId).filter(Boolean);
+    const cids = [...new Set(items.filter(i => i.id.kind === 'youtube#channel').map(i => i.id.channelId).filter(Boolean))];
+    const [vids, chs] = await Promise.all([details(ids), searchChannels(cids)]);
+    lastSearch = { q, items: vids, channels: chs };
     try{ sessionStorage.setItem('busca', JSON.stringify(lastSearch)); }catch{}
-    renderList(el, vids, { empty:'Nenhum resultado.' });
+    renderSearch(el, lastSearch);
   }catch(e){
     el.innerHTML = `<div class="msg">${esc(e.message)}</div>`;
   }
+}
+async function searchChannels(cids){ // foto e nº de inscritos (1 unidade)
+  if(!cids.length) return [];
+  try{
+    const j = await yt('channels', { part:'snippet,statistics', id: cids.join(',') }, { auth: !!hasToken() });
+    const by = new Map((j.items || []).map(it => [it.id, it]));
+    return cids.filter(c => by.has(c)).map(cid => {
+      const it = by.get(cid), st = it.statistics || {};
+      const thumb = chThumb(it.snippet.thumbnails);
+      if(thumb){ chAv[cid] = thumb; LS.set('chAv', chAv); }
+      return { cid, title: it.snippet.title, thumb, subs: st.hiddenSubscriberCount ? '' : fmtNum(st.subscriberCount) + ' inscritos' };
+    });
+  }catch{ return []; }
 }
 
 /* ---------- Histórico (localStorage) ---------- */
@@ -1044,7 +1077,7 @@ function show(v){
   if(v === 'history') renderHist();
   if(v === 'channel') renderSubBtn();
   if(v === 'subs') loadSubs(false);
-  if(v === 'search' && !$('searchList').innerHTML && lastSearch){ $('q').value = lastSearch.q; renderList($('searchList'), lastSearch.items, { empty:'Nenhum resultado.' }); }
+  if(v === 'search' && !$('searchList').innerHTML && lastSearch){ $('q').value = lastSearch.q; renderSearch($('searchList'), lastSearch); }
 }
 function updateHeader(){
   const b = $('hAction');
