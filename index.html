@@ -32,14 +32,13 @@
   .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:10px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--acc);color:#fff;font-size:14px;font-weight:600}
   .hbtn[hidden]{display:none}
   header h1{max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
-  header.notitle h1{opacity:0}
   .hback{position:absolute;left:calc(var(--sl) + 10px);bottom:9px;width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center}
   .hback[hidden]{display:none}
   .hback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   [data-ch]{cursor:pointer}
-  .chhead{display:flex;align-items:center;gap:14px;margin:4px 2px 18px}
-  .chhead img{width:64px;height:64px;border-radius:32px;background:var(--card);object-fit:cover;flex:none}
-  .chhead .nm{font-size:19px;font-weight:700}
+  .chhead{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px 2px 22px;text-align:center}
+  .chhead img{width:104px;height:104px;border-radius:52px;background:var(--card);object-fit:cover;flex:none}
+  .chhead .sub{font-size:14px}
   .more{display:block;margin:20px auto 0;height:40px;padding:0 18px;border-radius:20px;background:var(--card);font-weight:600;font-size:14px}
   .more[hidden]{display:none}
   .subrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
@@ -184,7 +183,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   </section>
 
   <section class="view" id="v-channel">
-    <div class="chhead"><img id="cAv" alt=""><div><div class="nm" id="cName"></div><div class="sub" id="cInfo"></div></div></div>
+    <div class="chhead"><img id="cAv" alt=""><div class="sub" id="cInfo"></div></div>
     <div class="list" id="cList"></div>
     <button class="more" id="cMore" hidden>Carregar mais</button>
   </section>
@@ -538,7 +537,7 @@ function openChannel(cid, name){
   chan = { cid, name: (name || '').trim(), token: null, done: false, items: [] };
   const sub = (LS.get('subs', { items: [] }).items.find(x => x.cid === cid) || {});
   if(!chan.name) chan.name = sub.title || 'Canal';
-  $('cName').textContent = chan.name; $('cInfo').textContent = sub.cid ? 'Inscrito' : '';
+  $('cInfo').textContent = sub.cid ? 'Inscrito' : '';
   const av = chAv[cid] || sub.thumb; $('cAv').hidden = !av; if(av) $('cAv').src = av;
   $('cList').innerHTML = '<div class="msg">Carregando…</div>'; $('cMore').hidden = true;
   show('channel');
@@ -550,7 +549,7 @@ async function loadChannelInfo(c){
   try{
     const j = await yt('channels', { part:'snippet,statistics', id: c.cid }, { auth: !!hasToken() });
     const it = j.items?.[0]; if(!it || chan !== c) return;
-    c.name = it.snippet.title; $('cName').textContent = c.name; if(current === 'channel') $('title').textContent = c.name;
+    c.name = it.snippet.title; if(current === 'channel') $('title').textContent = c.name;
     const av = chThumb(it.snippet.thumbnails); if(av){ chAv[c.cid] = av; LS.set('chAv', chAv); $('cAv').src = av; $('cAv').hidden = false; }
     const st = it.statistics || {}, inscrito = (LS.get('subs', { items: [] }).items.some(x => x.cid === c.cid));
     $('cInfo').textContent = [st.hiddenSubscriberCount ? '' : fmtNum(st.subscriberCount) + ' inscritos', fmtNum(st.videoCount) + ' vídeos', inscrito ? 'Inscrito' : ''].filter(Boolean).join(' · ');
@@ -580,12 +579,6 @@ async function loadChannelPage(){
   }
 }
 $('cMore').addEventListener('click', loadChannelPage);
-// na página do canal, o nome só aparece no topo depois que o nome grande sai da tela
-window.addEventListener('scroll', () => {
-  if(current !== 'channel') return;
-  const h = document.querySelector('.chhead'), hd = document.querySelector('header');
-  hd.classList.toggle('notitle', h.getBoundingClientRect().bottom > hd.offsetHeight + 10);
-}, { passive: true });
 // carrega mais sozinho ao chegar perto do fim da lista
 if('IntersectionObserver' in window) new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'channel') loadChannelPage(); }, { rootMargin: '600px' }).observe($('cMore'));
 $('hBack').addEventListener('click', () => show(chanPrev || 'home'));
@@ -816,7 +809,6 @@ function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : TITLES[v];
   $('hBack').hidden = v !== 'channel';
-  document.querySelector('header').classList.toggle('notitle', v === 'channel'); // o nome já aparece grande logo abaixo
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
