@@ -71,11 +71,12 @@
   .x{width:40px;height:40px;border-radius:20px;color:var(--mut);flex:none;display:flex;align-items:center;justify-content:center}
   .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
   .msg{color:var(--mut);text-align:center;padding:40px 16px;font-size:15px}
-  .btn,.msg button{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:22px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;flex:none}
+  .btn,.msg button{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:22px;background:var(--soft);color:var(--acc);font-weight:600;font-size:15px;flex:none}
   .msg button{margin-top:14px}
   .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:4px 0 14px;display:none}
   .bar.on{display:block}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
   form.s{display:flex;gap:8px;margin-bottom:6px}
+  .ibtn.sbtn{width:44px;height:44px;border-radius:22px}
   form.s input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 16px;font-size:16px;outline:none}
     .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
   .row{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px;color:var(--mut);font-size:13px}
@@ -91,6 +92,14 @@
   #player{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease;will-change:transform}
   #player.enter{transform:translateY(100%);opacity:.4;transition:none}
   #player.leave{transform:translateY(100%);opacity:0}
+  /* minimizar: o fundo some e o vídeo desce encolhendo até o mini player */
+  #player.shrink{background:transparent;overflow:hidden;transition:background-color .3s ease}
+  #player .top,#player .pinfo{transition:opacity .2s ease,transform .3s cubic-bezier(.32,.72,0,1)}
+  #player.shrink .top,#player.shrink .pinfo{opacity:0;transform:translateY(40px);pointer-events:none}
+  #player.mini{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease,background-color .2s ease,border-color .2s ease}
+  #player.mini .mini-only{transition:opacity .2s ease}
+  #player.mini.fadein{background-color:transparent;border-top-color:transparent}
+  #player.mini.fadein .mini-only{opacity:0}
   .view.on{animation:vIn .22s ease}
   #v-channel.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
   @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -173,7 +182,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   <section class="view" id="v-search">
     <form class="s" id="searchForm" autocomplete="off">
       <input type="search" id="q" placeholder="Buscar vídeos" enterkeyhint="search">
-      <button class="btn" type="submit">Buscar</button>
+      <button class="ibtn sbtn" type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     </form>
     <p class="hint">Cada busca gasta 100 unidades da cota diária (10.000).</p>
     <div class="list" id="searchList"></div>
@@ -702,10 +711,36 @@ function slideIn(){
   void pl.offsetWidth; // aplica a posição inicial antes de animar
   requestAnimationFrame(() => pl.classList.remove('enter'));
 }
+const FLY = 300;
+function miniTarget(){ // onde o vídeo fica no mini player
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;bottom:calc(var(--tab) + var(--sb));width:114px;height:64px;visibility:hidden;pointer-events:none';
+  document.body.appendChild(d); const r = d.getBoundingClientRect(); d.remove(); return r;
+}
+function endFly(){
+  const pl = $('player'), f = $('frame');
+  pl.classList.remove('shrink');
+  f.style.transition = 'none'; f.style.transform = ''; f.style.transformOrigin = '';
+  void f.offsetWidth; f.style.transition = '';
+}
 function animMini(){
-  const pl = $('player'); clearTimeout(animT);
-  pl.classList.add('leave');
-  animT = setTimeout(() => { if(!pOn()) return; setMini(); slideIn(); }, ANIM);
+  const pl = $('player'), f = $('frame');
+  if(pl.classList.contains('shrink')) return;
+  clearTimeout(animT);
+  const a = f.getBoundingClientRect(), b = miniTarget();
+  f.style.transformOrigin = '0 0';
+  f.style.transition = 'transform ' + FLY + 'ms cubic-bezier(.32,.72,0,1)';
+  pl.classList.add('shrink');
+  requestAnimationFrame(() => {
+    f.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width}, ${b.height / a.height})`;
+  });
+  animT = setTimeout(() => {
+    if(!pOn()) return;
+    endFly();
+    pl.classList.add('fadein'); setMini();
+    void pl.offsetWidth;
+    requestAnimationFrame(() => pl.classList.remove('fadein'));
+  }, FLY);
 }
 function minimize(){
   if(!pOn() || pMini()) return;
@@ -715,6 +750,7 @@ function minimize(){
 function expand(){
   if(!pMini()) return;
   clearTimeout(animT);
+  $('player').classList.remove('fadein');
   setFull(); slideIn();
   history.pushState({ p: 1 }, '');
 }
@@ -726,8 +762,8 @@ function openPlayer(id){
   $('pTitle').textContent = v.title || ''; $('mTitle').textContent = v.title || '';
   $('pChannel').textContent = v.channel || ''; $('mChannel').textContent = v.channel || '';
   $('pAv').hidden = true; if(v.channelId) setAvatar(v.channelId, v.id);
-  const wasFull = pOn() && !pMini();
-  clearTimeout(animT);
+  const wasFull = pOn() && !pMini() && !$('player').classList.contains('shrink');
+  clearTimeout(animT); endFly(); $('player').classList.remove('fadein');
   $('player').classList.add('on');
   setFull();
   if(!wasFull) slideIn();
@@ -744,7 +780,8 @@ function closePlayer(){
   animT = setTimeout(finishClose, ANIM);
 }
 function finishClose(){
-  $('player').classList.remove('leave');
+  endFly();
+  $('player').classList.remove('leave', 'fadein');
   if(ytp){ try{ ytp.destroy(); }catch{} ytp = null; }
   if(!$('yt')) $('frame').insertAdjacentHTML('afterbegin', '<div id="yt"></div>');
   $('player').classList.remove('on', 'mini', 'fs');
