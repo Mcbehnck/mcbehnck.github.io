@@ -81,6 +81,8 @@
   .subbtn.on{background:var(--card);color:var(--tx)}
   .subbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
   .subbtn:disabled{opacity:.5}
+  .subbtn.sm{margin:0;height:34px;padding:0 14px 0 11px;font-size:13px;flex:none}
+  .subbtn.sm svg{width:16px;height:16px}
   .tabs{display:flex;justify-content:center;gap:12px;margin:0 2px 20px}
   .tabs button{width:64px;height:42px;border-radius:21px;background:var(--card);color:var(--mut);display:flex;align-items:center;justify-content:center;transition:background .2s,color .2s}
   .tabs button.on{background:var(--soft);color:var(--acc)}
@@ -878,12 +880,12 @@ async function checkSub(c){ // confere no YouTube quando há login (a lista salv
     renderSubBtn();
   }catch{}
 }
-async function toggleSub(){
-  const c = chan; if(!c || subBusy) return;
+async function toggleSub(c = chan, after = renderSubBtn){ // página do canal ou resultado da busca
+  if(!c || subBusy) return;
   if(!hasToken()){ login(); return; } // depois de entrar, toque de novo
   const s = subState(c);
   if(s && !confirm(`Cancelar inscrição em “${c.name}”?`)) return;
-  subBusy = true; renderSubBtn();
+  subBusy = true; after();
   try{
     if(s){
       let sid = s.sid;
@@ -896,17 +898,22 @@ async function toggleSub(){
         saveSub(c, { sid: j.id, cid: c.cid, title: c.name, thumb: chAv[c.cid] || chThumb(j.snippet?.thumbnails) });
       }catch(e){
         if(e.reason !== 'subscriptionDuplicate') throw e;
-        subBusy = false; await checkSub(c); // já era inscrito
+        // já era inscrito: pega o id da inscrição
+        const k = await yt('subscriptions', { part:'snippet', mine:'true', forChannelId: c.cid, maxResults: 1 });
+        const it = k.items?.[0]; if(it) saveSub(c, { sid: it.id, cid: c.cid, title: it.snippet.title, thumb: chThumb(it.snippet.thumbnails) });
       }
       toast('Inscrito');
     }
   }catch(e){
     toast(e.auth ? 'Sessão expirada. Toque de novo para entrar.' : e.message);
   }finally{
-    subBusy = false; if(chan === c) renderSubBtn();
+    subBusy = false; after();
+    if(chan && chan !== c && chan.cid === c.cid){ chan.sub = c.sub; } // mesmo canal aberto em outra tela
+    if(chan === c || chan?.cid === c.cid) renderSubBtn();
+    updSearchSub(c.cid);
   }
 }
-$('cSub').addEventListener('click', toggleSub);
+$('cSub').addEventListener('click', () => toggleSub());
 
 async function loadChannelPage(){
   const c = chan; if(!c || c.done || chanBusy) return;
@@ -1035,12 +1042,20 @@ $('pChan').addEventListener('click', () => {
 /* ---------- Busca (só ao confirmar) ---------- */
 let lastSearch = (() => { try{ return JSON.parse(sessionStorage.getItem('busca')||'null'); }catch{ return null; } })();
 /* Canais encontrados na busca: aparecem no topo, tocar abre a página do canal (onde dá para se inscrever) */
+const isSubbed = cid => !!(chan && chan.cid === cid && chan.sub !== undefined ? chan.sub : LS.get('subs', { items: [] }).items.find(x => x.cid === cid));
+function searchSubBtn(cid){
+  const on = isSubbed(cid);
+  return `<button class="subbtn sm${on ? ' on' : ''}" data-subch="${esc(cid)}"${subBusy ? ' disabled' : ''}>${on ? SUB_ICON.check + 'Inscrito' : SUB_ICON.plus + 'Inscrever-se'}</button>`;
+}
+function updSearchSub(cid){
+  document.querySelectorAll('[data-subch]').forEach(b => { if(!cid || b.dataset.subch === cid) b.outerHTML = searchSubBtn(b.dataset.subch); });
+}
 function chResHTML(chs){
   if(!chs?.length) return '';
-  const subs = new Set(LS.get('subs', { items: [] }).items.map(x => x.cid));
   return '<div class="chres">' + chs.map(c => `<div class="subrow" data-ch="${esc(c.cid)}" data-name="${esc(c.title)}">
       ${c.thumb ? `<img loading="lazy" src="${esc(c.thumb)}" alt="">` : '<span class="av"></span>'}
-      <div class="nm">${esc(c.title)}<small>${esc([c.subs, subs.has(c.cid) ? 'Inscrito' : ''].filter(Boolean).join(' · ') || 'Canal')}</small></div>
+      <div class="nm">${esc(c.title)}<small>${esc(c.subs || 'Canal')}</small></div>
+      ${searchSubBtn(c.cid)}
     </div>`).join('') + '</div>';
 }
 function renderSearch(el, s){
@@ -1361,6 +1376,7 @@ function show(v){
   if(v === 'channel') renderSubBtn();
   if(v === 'subs') loadSubs(false);
   if(v === 'search' && !$('searchList').innerHTML && lastSearch){ $('q').value = lastSearch.q; renderSearch($('searchList'), lastSearch); }
+  if(v === 'search') updSearchSub(); // inscrição pode ter mudado na página do canal
 }
 function updateHeader(){
   const b = $('hAction');
@@ -1412,6 +1428,13 @@ document.addEventListener('click', async e => {
   if(rm){
     const key = rm.dataset.rm;
     if(current === 'history'){ LS.set('hist', getHist().filter(x => 'h' + x.ts !== key)); renderHist(); }
+    return;
+  }
+  const sb = t.closest('[data-subch]');
+  if(sb){ // inscrever/cancelar direto na busca
+    const x = (lastSearch?.channels || []).find(c => c.cid === sb.dataset.subch);
+    const c = chan && chan.cid === sb.dataset.subch ? chan : { cid: sb.dataset.subch, name: x?.title || 'Canal' };
+    toggleSub(c, () => updSearchSub(c.cid));
     return;
   }
   const ch = t.closest('[data-ch]');
