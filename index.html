@@ -781,7 +781,13 @@ function toggleFeed(cid){
   h.has(cid) ? h.delete(cid) : h.add(cid);
   LS.set('hiddenCh', [...h]);
   const f = LS.get('feed', null); if(f){ f.t = 0; LS.set('feed', f); } // força buscar de novo ao voltar pro Início
-  renderSubs();
+  // muda só a linha tocada (redesenhar a lista toda fazia os canais piscarem e a chave pular sem animar)
+  const off = h.has(cid), sw = $('subList').querySelector(`[data-feed="${CSS.escape(cid)}"]`);
+  if(!sw){ renderSubs(); return; }
+  sw.classList.toggle('on', !off);
+  const sm = sw.parentElement.querySelector('.nm small'); if(sm) sm.textContent = off ? 'Fora do Início' : 'No Início';
+  const data = LS.get('subs', { items: [] });
+  $('subHint').textContent = `${data.items.length} canais · ${data.items.filter(x => !h.has(x.cid)).length} aparecem no Início. Use a chave para mostrar ou esconder um canal do Início.`;
 }
 async function unsubscribe(cid, btn){
   const data = LS.get('subs', { items: [] }); const x = data.items.find(i => i.cid === cid); if(!x) return;
