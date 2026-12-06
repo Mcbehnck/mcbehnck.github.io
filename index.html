@@ -44,6 +44,10 @@
   .chhead{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px 2px 22px;text-align:center}
   .chhead img{width:104px;height:104px;border-radius:52px;background:var(--card);object-fit:cover;flex:none}
   .chhead .sub{font-size:14px}
+  .subbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 18px 0 14px;border-radius:19px;font-weight:600;font-size:14px;background:var(--soft);color:var(--acc);transition:background .2s,color .2s}
+  .subbtn.on{background:var(--card);color:var(--tx)}
+  .subbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .subbtn:disabled{opacity:.5}
   .tabs{display:flex;justify-content:center;gap:12px;margin:0 2px 20px}
   .tabs button{width:64px;height:42px;border-radius:21px;background:var(--card);color:var(--mut);display:flex;align-items:center;justify-content:center;transition:background .2s,color .2s}
   .tabs button.on{background:var(--soft);color:var(--acc)}
@@ -209,7 +213,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   </section>
 
   <section class="view" id="v-channel">
-    <div class="chhead"><img id="cAv" alt=""><div class="sub" id="cInfo"></div></div>
+    <div class="chhead"><img id="cAv" alt=""><div class="sub" id="cInfo"></div><button class="subbtn" id="cSub" hidden></button></div>
     <div class="tabs" id="cTabs"><button data-ct="v" class="on" aria-label="Vídeos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg></button><button data-ct="p" aria-label="Playlists"><svg viewBox="0 0 24 24"><path d="M4 6h13M4 11h13M4 16h7"/><path d="m15 14 5 3-5 3z"/></svg></button></div>
     <div id="cVids">
       <div class="list" id="cList"></div>
@@ -356,6 +360,7 @@ function login(){
 function logout(){
   if(token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token.v, ()=>{});
   token = null; LS.del('tok'); LS.del('jaEntrou'); LS.del('feed'); LS.del('plId'); LS.del('subs');
+  if(chan) delete chan.sub;
   render(); toast('Você saiu.');
 }
 function onLogin(){
@@ -363,6 +368,7 @@ function onLogin(){
   updateHeader();
   if(current==='home') loadHome(true);
   if(current==='subs') loadSubs(true);
+  if(current==='channel'){ renderSubBtn(); checkSub(chan); }
 }
 
 /* ---------- chamadas à API ---------- */
@@ -550,6 +556,7 @@ async function unsubscribe(cid, btn){
     await yt('subscriptions', { id: x.sid }, { method:'DELETE' });
     data.items = data.items.filter(i => i.cid !== cid); LS.set('subs', data);
     const f = LS.get('feed', null); if(f){ f.items = f.items.filter(v => v.channelId !== cid); LS.set('feed', f); }
+    if(chan && chan.cid === cid) chan.sub = null;
     toast('Inscrição cancelada'); renderSubs();
   }catch(e){ btn.disabled = false; toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message); }
 }
@@ -577,7 +584,8 @@ function openChannel(cid, name){
   $('plList').innerHTML = ''; $('plMore').hidden = true;
   const sub = (LS.get('subs', { items: [] }).items.find(x => x.cid === cid) || {});
   if(!chan.name) chan.name = sub.title || 'Canal';
-  $('cInfo').textContent = sub.cid ? 'Inscrito' : '';
+  $('cInfo').textContent = '';
+  renderSubBtn(); checkSub(chan);
   const av = chAv[cid] || sub.thumb; $('cAv').hidden = !av; if(av) $('cAv').src = av;
   $('cList').innerHTML = '<div class="msg">Carregando…</div>'; $('cMore').hidden = true;
   show('channel');
@@ -591,10 +599,78 @@ async function loadChannelInfo(c){
     const it = j.items?.[0]; if(!it || chan !== c) return;
     c.name = it.snippet.title; if(current === 'channel') $('title').textContent = c.name;
     const av = chThumb(it.snippet.thumbnails); if(av){ chAv[c.cid] = av; LS.set('chAv', chAv); $('cAv').src = av; $('cAv').hidden = false; }
-    const st = it.statistics || {}, inscrito = (LS.get('subs', { items: [] }).items.some(x => x.cid === c.cid));
-    $('cInfo').textContent = [st.hiddenSubscriberCount ? '' : fmtNum(st.subscriberCount) + ' inscritos', fmtNum(st.videoCount) + ' vídeos', inscrito ? 'Inscrito' : ''].filter(Boolean).join(' · ');
+    const st = it.statistics || {};
+    $('cInfo').textContent = [st.hiddenSubscriberCount ? '' : fmtNum(st.subscriberCount) + ' inscritos', fmtNum(st.videoCount) + ' vídeos'].filter(Boolean).join(' · ');
   }catch{}
 }
+/* Botão de inscrição no canal (se inscrever ou cancelar = 50 unidades; conferir = 1) */
+const SUB_ICON = { plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>' };
+let subBusy = false;
+function subState(c){
+  if(c.sub !== undefined) return c.sub;
+  return LS.get('subs', { items: [] }).items.find(x => x.cid === c.cid) || null;
+}
+function saveSub(c, item){ // atualiza a lista salva de inscrições e o Início
+  c.sub = item;
+  const data = LS.get('subs', null);
+  if(data){
+    data.items = data.items.filter(x => x.cid !== c.cid);
+    if(item) data.items.push(item);
+    data.items.sort((a, b) => a.title.localeCompare(b.title, 'pt', { sensitivity: 'base' }));
+    LS.set('subs', data);
+  }
+  const f = LS.get('feed', null);
+  if(f){ if(!item) f.items = f.items.filter(v => v.channelId !== c.cid); f.t = 0; LS.set('feed', f); }
+}
+function renderSubBtn(){
+  const b = $('cSub'), c = chan; if(!c){ b.hidden = true; return; }
+  const s = subState(c);
+  b.hidden = false; b.disabled = subBusy;
+  b.classList.toggle('on', !!s);
+  b.innerHTML = s ? SUB_ICON.check + 'Inscrito' : SUB_ICON.plus + 'Inscrever-se';
+}
+async function checkSub(c){ // confere no YouTube quando há login (a lista salva pode estar velha)
+  if(!c || !hasToken() || !configOk()) return;
+  try{
+    const j = await yt('subscriptions', { part:'snippet', mine:'true', forChannelId: c.cid, maxResults: 1 });
+    if(chan !== c) return;
+    const it = j.items?.[0];
+    const now = subState(c);
+    if(!!it !== !!now || (it && now && now.sid !== it.id)) saveSub(c, it ? { sid: it.id, cid: c.cid, title: it.snippet.title, thumb: chThumb(it.snippet.thumbnails) } : null);
+    else c.sub = now;
+    renderSubBtn();
+  }catch{}
+}
+async function toggleSub(){
+  const c = chan; if(!c || subBusy) return;
+  if(!hasToken()){ login(); return; } // depois de entrar, toque de novo
+  const s = subState(c);
+  if(s && !confirm(`Cancelar inscrição em “${c.name}”?`)) return;
+  subBusy = true; renderSubBtn();
+  try{
+    if(s){
+      let sid = s.sid;
+      if(!sid){ const j = await yt('subscriptions', { part:'id', mine:'true', forChannelId: c.cid, maxResults: 1 }); sid = j.items?.[0]?.id; }
+      if(sid) await yt('subscriptions', { id: sid }, { method:'DELETE' });
+      saveSub(c, null); toast('Inscrição cancelada');
+    } else {
+      try{
+        const j = await yt('subscriptions', { part:'snippet' }, { method:'POST', body:{ snippet:{ resourceId:{ kind:'youtube#channel', channelId: c.cid } } } });
+        saveSub(c, { sid: j.id, cid: c.cid, title: c.name, thumb: chAv[c.cid] || chThumb(j.snippet?.thumbnails) });
+      }catch(e){
+        if(e.reason !== 'subscriptionDuplicate') throw e;
+        subBusy = false; await checkSub(c); // já era inscrito
+      }
+      toast('Inscrito');
+    }
+  }catch(e){
+    toast(e.auth ? 'Sessão expirada. Toque de novo para entrar.' : e.message);
+  }finally{
+    subBusy = false; if(chan === c) renderSubBtn();
+  }
+}
+$('cSub').addEventListener('click', toggleSub);
+
 async function loadChannelPage(){
   const c = chan; if(!c || c.done || chanBusy) return;
   if(!configOk()){ $('cList').innerHTML = '<div class="msg">Configure a chave de API no topo do arquivo.</div>'; return; }
@@ -976,6 +1052,7 @@ function show(v){
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
   if(v === 'history') renderHist();
+  if(v === 'channel') renderSubBtn();
   if(v === 'subs') loadSubs(false);
   if(v === 'search' && !$('searchList').innerHTML && lastSearch){ $('q').value = lastSearch.q; renderList($('searchList'), lastSearch.items, { empty:'Nenhum resultado.' }); }
 }
