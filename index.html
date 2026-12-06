@@ -23,28 +23,30 @@
     --tab:56px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
   html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
   body{min-height:100vh;overscroll-behavior-y:none}
   button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-  header{position:sticky;top:0;z-index:5;background:rgba(15,15,15,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  header{position:sticky;top:0;z-index:5;background:var(--bg);-webkit-transform:translateZ(0);transform:translateZ(0);
     padding:calc(var(--st) + 10px) calc(var(--sr) + 16px) 10px calc(var(--sl) + 16px);display:flex;align-items:center;justify-content:center;min-height:calc(var(--st) + 57px);border-bottom:1px solid var(--line)}
   header h1{font-size:20px;margin:0;font-weight:700;text-align:center}
   .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:14px;height:30px;padding:0 11px 0 9px;border-radius:15px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
-  header.chan h1{max-width:calc(100% - 120px)}
+  header.inch h1{max-width:calc(100% - 120px)}
   .hbtn::before{content:'';width:7px;height:7px;border-radius:4px;background:currentColor}
   .hbtn.ok{background:rgba(52,199,123,.16);color:#34c77b}
   .hbtn.off{background:rgba(255,91,91,.16);color:#ff5b5b}
-  .hbtn[hidden]{display:none}
-  header h1{max-width:calc(100% - 270px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
-  .hback{position:absolute;left:calc(var(--sl) + 10px);bottom:9px;width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center}
+  header h1{max-width:calc(100% - 236px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
+  .ibtn{width:40px;height:40px;border-radius:20px;background:var(--soft);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none}
+  .ibtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .hback{position:absolute;left:calc(var(--sl) + 12px);bottom:9px}
   .hback[hidden]{display:none}
-  .hback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   [data-ch]{cursor:pointer}
   .chhead{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px 2px 22px;text-align:center}
   .chhead img{width:104px;height:104px;border-radius:52px;background:var(--card);object-fit:cover;flex:none}
   .chhead .sub{font-size:14px}
-  .more{display:block;margin:20px auto 0;height:40px;padding:0 18px;border-radius:20px;background:var(--card);font-weight:600;font-size:14px}
-  .more[hidden]{display:none}
+  .pill{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:17px;background:var(--card);color:var(--tx);font-weight:600;font-size:13px;flex:none}
+  .pill.danger{background:rgba(255,91,91,.16);color:#ff5b5b}
+  .more{display:flex;margin:20px auto 0}
   .subrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
   .subrow img,.subrow .av{width:44px;height:44px;border-radius:22px;flex:none;background:var(--card);object-fit:cover}
   .subrow .nm{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -52,10 +54,9 @@
   .sw{position:relative;width:46px;height:28px;border-radius:14px;background:#3a3a3a;flex:none;transition:background .15s}
   .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:#fff;transition:left .15s}
   .sw.on{background:var(--acc)}.sw.on::after{left:21px}
-  .unsub{font-size:13px;color:var(--mut);height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);flex:none}
-  .subtools{display:flex;gap:8px;margin:0 0 12px}
+    .subtools{display:flex;gap:8px;margin:0 0 12px}
   .subtools input{flex:1;min-width:0;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 14px;font-size:16px;outline:none}
-  .logout{display:block;margin:28px auto 0;color:var(--mut);font-size:14px;min-height:40px}
+  .logout{display:flex;margin:28px auto 0}
   main{padding:12px calc(var(--sr) + 12px) calc(var(--tab) + var(--sb) + 20px) calc(var(--sl) + 12px)}
   .view{display:none}.view.on{display:block}
   .list{display:flex;flex-direction:column;gap:18px}
@@ -70,15 +71,14 @@
   .x{width:40px;height:40px;border-radius:20px;color:var(--mut);flex:none;display:flex;align-items:center;justify-content:center}
   .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
   .msg{color:var(--mut);text-align:center;padding:40px 16px;font-size:15px}
-  .msg button,.big{display:inline-block;margin-top:14px;padding:12px 22px;border-radius:24px;background:var(--acc);color:#fff;font-weight:600}
+  .btn,.msg button{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:22px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;flex:none}
+  .msg button{margin-top:14px}
   .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:4px 0 14px;display:none}
   .bar.on{display:block}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
   form.s{display:flex;gap:8px;margin-bottom:6px}
   form.s input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 16px;font-size:16px;outline:none}
-  form.s button{height:44px;padding:0 18px;border-radius:22px;background:var(--acc);color:#fff;font-weight:600}
-  .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
+    .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
   .row{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px;color:var(--mut);font-size:13px}
-  .row button{color:var(--acc);font-size:14px;min-height:36px}
   nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(15,15,15,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
     border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
   nav button{flex:1;height:var(--tab);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--mut)}
@@ -108,8 +108,6 @@
   }
   @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
   #player .top{padding:calc(var(--st) + 6px) calc(var(--sr) + 8px) 6px calc(var(--sl) + 8px);display:flex;justify-content:space-between;align-items:center}
-  #player .top button{width:40px;height:40px;border-radius:20px;background:var(--soft);color:var(--acc);display:flex;align-items:center;justify-content:center}
-  #player .top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;flex:none;overflow:hidden}
   .frame iframe{width:100%;height:100%;border:0;display:block}
   .shield{position:absolute;inset:0;z-index:2;pointer-events:none}
@@ -128,6 +126,7 @@
   .mini-info .sub{font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mini-btn{width:46px;height:64px;align-items:center;justify-content:center;flex:none;font-size:20px}
   .mini-btn svg{width:24px;height:24px;fill:currentColor}
+  .mini-btn svg.ic{width:22px;height:22px;fill:none}
   body.hasmini main{padding-bottom:calc(var(--tab) + var(--sb) + 84px)}
   body.hasmini #toast{bottom:calc(var(--tab) + var(--sb) + 78px)}
   .rh{font-size:16px;font-weight:700;margin:26px 0 12px}
@@ -136,15 +135,10 @@
   .pinfo .sub{font-size:14px}
   .chan{display:inline-flex;align-items:center;gap:10px;margin-top:10px;max-width:100%;cursor:pointer}
   .chan img{width:36px;height:36px;border-radius:18px;background:var(--card);object-fit:cover;flex:none}
-  .chan img[hidden]{display:none}
   .chan .sub{margin:0;color:var(--tx);font-weight:600}
-  .save{margin-top:16px;height:40px;padding:0 16px 0 12px;border-radius:20px;background:var(--card);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px}
-  .save.on{background:var(--acc);color:#fff}
-  .save.on .ic{fill:currentColor}
-  .pbtns{display:flex;gap:8px;flex-wrap:wrap}
   .prem{margin:28px 0 0;padding:14px;border-radius:14px;background:var(--card);font-size:13px;color:var(--mut)}
   .prem b{color:var(--tx);font-size:15px;display:block;margin-bottom:4px}
-  .prem button{margin-top:10px;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font-weight:600}
+  .prem .btn{margin-top:12px}
   #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1);max-width:90vw;text-align:center}
   #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -164,7 +158,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 </script>
 
 <header>
-  <button class="hback" id="hBack" aria-label="Voltar" hidden><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+  <button class="ibtn hback" id="hBack" aria-label="Voltar" hidden><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
   <h1 id="title">Início</h1>
   <button class="hbtn" id="hAction"></button>
 </header>
@@ -179,7 +173,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   <section class="view" id="v-search">
     <form class="s" id="searchForm" autocomplete="off">
       <input type="search" id="q" placeholder="Buscar vídeos" enterkeyhint="search">
-      <button type="submit">Buscar</button>
+      <button class="btn" type="submit">Buscar</button>
     </form>
     <p class="hint">Cada busca gasta 100 unidades da cota diária (10.000).</p>
     <div class="list" id="searchList"></div>
@@ -189,18 +183,18 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
     <div class="subtools"><input type="search" id="subQ" placeholder="Filtrar canais" autocomplete="off"></div>
     <p class="hint" id="subHint"></p>
     <div id="subList"></div>
-    <div class="prem"><b>YouTube Premium (sem anúncios)</b>Para o player reconhecer seu Premium, entre na sua conta do YouTube por aqui uma vez. O app da tela de início tem login separado do Safari.<br><button id="ytLogin">Entrar no YouTube</button></div>
-    <button class="logout" id="logoutBtn" hidden>Sair da conta Google</button>
+    <div class="prem"><b>YouTube Premium (sem anúncios)</b>Para o player reconhecer seu Premium, entre na sua conta do YouTube por aqui uma vez. O app da tela de início tem login separado do Safari.<br><button class="btn" id="ytLogin">Entrar no YouTube</button></div>
+    <button class="pill danger logout" id="logoutBtn" hidden>Sair da conta Google</button>
   </section>
 
   <section class="view" id="v-channel">
     <div class="chhead"><img id="cAv" alt=""><div class="sub" id="cInfo"></div></div>
     <div class="list" id="cList"></div>
-    <button class="more" id="cMore" hidden>Carregar mais</button>
+    <button class="pill more" id="cMore" hidden>Carregar mais</button>
   </section>
 
   <section class="view" id="v-history">
-    <div class="row" id="histRow" style="display:none"><span id="histCount"></span><button id="clearHist">Apagar tudo</button></div>
+    <div class="row" id="histRow" style="display:none"><span id="histCount"></span><button class="pill danger" id="clearHist">Apagar tudo</button></div>
     <div class="list" id="histList"></div>
   </section>
 </main>
@@ -214,8 +208,8 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 
 <div id="player">
   <div class="top">
-    <button id="minP" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-    <button id="closeP" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="ibtn" id="minP" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="ibtn" id="closeP" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="frame" id="frame">
     <div id="yt"></div>
@@ -223,7 +217,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   </div>
   <div class="mini-info mini-only"><div class="ttl" id="mTitle"></div><div class="sub" id="mChannel"></div></div>
   <button class="mini-btn mini-only" id="mPlay" aria-label="Tocar/pausar"></button>
-  <button class="mini-btn mini-only" id="mClose" aria-label="Fechar">✕</button>
+  <button class="mini-btn mini-only" id="mClose" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   <div class="pinfo">
     <h2 id="pTitle"></h2>
     <div class="chan" id="pChan"><img id="pAv" alt="" hidden><div class="sub" id="pChannel"></div></div>
@@ -493,7 +487,7 @@ function renderSubs(){
       ${x.thumb ? `<img loading="lazy" src="${esc(x.thumb)}" alt="">` : '<span class="av"></span>'}
       <div class="nm" data-ch="${esc(x.cid)}">${esc(x.title)}<small>${hidden.has(x.cid) ? 'Fora do Início' : 'No Início'}</small></div>
       <button class="sw${hidden.has(x.cid) ? '' : ' on'}" data-feed="${esc(x.cid)}" aria-label="Mostrar no Início"></button>
-      <button class="unsub" data-unsub="${esc(x.cid)}">Cancelar</button>
+      <button class="pill" data-unsub="${esc(x.cid)}">Cancelar</button>
     </div>`).join('') : '<div class="msg">Nenhum canal encontrado.</div>';
 }
 let subsBusy = false;
@@ -819,7 +813,7 @@ function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : TITLES[v];
   $('hBack').hidden = v !== 'channel';
-  document.querySelector('header').classList.toggle('chan', v === 'channel');
+  document.querySelector('header').classList.toggle('inch', v === 'channel');
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
