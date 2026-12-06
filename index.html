@@ -645,10 +645,12 @@ function popItems(){
   return Object.entries(LS.get('popCh', {})).filter(([c]) => !hid.has(c)).flatMap(([, x]) => x.l || []);
 }
 /* Mistura: a ordem muda a cada atualização (semente nova), mas fica igual ao trocar de aba.
-   Cada card vem dos recentes (sorteado entre os JANELA mais novos que sobraram) ou,
-   com chance POP_CHANCE, dos mais vistos; no fim o mesmo canal não se repete dentro de SEM_REPETIR cards. */
-const JANELA = 25;
-const POP_CHANCE = 0.35;
+   Recentes têm prioridade: seguem a ordem por data (sorteio só entre os JANELA mais novos que sobraram)
+   e os POP_DEPOIS primeiros cards são só recentes; depois disso, com chance POP_CHANCE, entra um mais visto.
+   No fim o mesmo canal não se repete dentro de SEM_REPETIR cards. */
+const JANELA = 3;
+const POP_CHANCE = 0.15;
+const POP_DEPOIS = 8;
 const SEM_REPETIR = 3;
 function spread(list){
   const q = list.slice(), out = [];
@@ -674,7 +676,7 @@ function renderHome(el, items, keepPage){
   const extra = shuffle(pops.flatMap(l => l.slice(POPULARES_POR_CANAL)), rnd);
   const out = [];
   while(rec.length || pop.length){
-    if(pop.length && (!rec.length || rnd() < POP_CHANCE)) out.push(pop.shift());
+    if(pop.length && (!rec.length || (out.length >= POP_DEPOIS && rnd() < POP_CHANCE))) out.push(pop.shift());
     else out.push(rec.splice(Math.floor(rnd() * Math.min(JANELA, rec.length)), 1)[0]);
   }
   homeAll = spread(out).concat(spread(extra));
