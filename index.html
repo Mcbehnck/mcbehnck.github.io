@@ -20,7 +20,7 @@
     --bg:#0f0f0f; --card:#1a1a1a; --line:#262626; --tx:#f1f1f1; --mut:#9a9a9a; --acc:#8f7bff; --soft:rgba(143,123,255,.16);
     --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
     --sl:env(safe-area-inset-left); --sr:env(safe-area-inset-right);
-    --tab:56px;
+    --tab:56px; --mw:min(46vw, 250px);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
@@ -101,24 +101,10 @@
   #player{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease;will-change:transform}
   #player.enter{transform:translateY(100%);opacity:.4;transition:none}
   #player.leave{transform:translateY(100%);opacity:0}
-  /* minimizar: o fundo some e o vídeo desce encolhendo até o mini player */
-  #player.shrink{background:transparent;overflow:hidden;transition:background-color .3s ease}
-  #player .top,#player .pinfo{transition:opacity .2s ease,transform .3s cubic-bezier(.32,.72,0,1)}
-  #player.shrink .top,#player.shrink .pinfo{opacity:0;transform:translateY(40px);pointer-events:none}
-  #player.mini{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease,background-color .2s ease,border-color .2s ease}
-  #player.mini .mini-only{transition:opacity .2s ease}
-  #player.mini.fadein{background-color:transparent;border-top-color:transparent}
-  #player.mini.fadein .mini-only{opacity:0}
-  /* durante o encolhimento a barra do mini player já aparece no lugar dela, junto com o vídeo */
-  .mini-bg{display:none}
-  #player.shrink .mini-bg{display:block;position:absolute;left:0;right:0;top:var(--mt,0);height:64px;background:#212121;border-top:1px solid var(--line);z-index:1}
-  #player.shrink .frame{z-index:3}
-  #player.shrink .mini-only{display:flex;position:absolute;top:calc(var(--mt,0px) + 1px);height:64px;z-index:2}
-  #player.shrink .mini-info{left:114px;right:92px}
-  #player.shrink #mPlay{right:46px}
-  #player.shrink #mClose{right:0}
-  #player.shrink .mini-bg,#player.shrink .mini-only{animation:mIn .24s ease .05s both}
-  @keyframes mIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  /* minimizar: o player some rápido e o vídeo aparece flutuando no canto (sem animar o iframe, que piscava) */
+  #player.shrink{opacity:0;transition:opacity .14s ease}
+  #player.mini{transform-origin:100% 100%;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+  #player.pop{opacity:0;transform:scale(.85);transition:none}
   .view.on{animation:vIn .22s ease}
   #v-channel.on,#v-playlist.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
   @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -144,19 +130,17 @@
   #player.fs{overflow:hidden;background:#000}
   #player.fs .frame{position:fixed;left:0;top:0;width:var(--W,100vw);height:var(--H,100vh);aspect-ratio:auto;z-index:25}
   .mini-only{display:none}
-  #player.mini{top:auto;bottom:calc(var(--tab) + var(--sb));height:64px;flex-direction:row;align-items:center;overflow:hidden;background:#212121;border-top:1px solid var(--line)}
-  #player.mini .top,#player.mini .pinfo{display:none}
-  #player.mini .frame{width:114px;height:64px;aspect-ratio:auto}
+  #player.mini{top:auto;left:auto;right:calc(var(--sr) + 10px);bottom:calc(var(--tab) + var(--sb) + 10px);width:var(--mw);height:auto;overflow:hidden;background:#000;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.55)}
+  #player.mini .top,#player.mini .pinfo,#player.mini .mini-info{display:none}
+  #player.mini .frame{width:100%;height:auto;aspect-ratio:16/9}
   #player.mini .shield{pointer-events:auto}
-  #player.mini .mini-only{display:flex}
-  .mini-info{flex:1;min-width:0;flex-direction:column;justify-content:center;padding:0 10px;height:100%}
-  .mini-info .ttl{font-size:14px;-webkit-line-clamp:1}
-  .mini-info .sub{font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mini-btn{width:46px;height:64px;align-items:center;justify-content:center;flex:none;font-size:20px}
-  .mini-btn svg{width:24px;height:24px;fill:currentColor}
-  .mini-btn svg.ic{width:22px;height:22px;fill:none}
-  body.hasmini main{padding-bottom:calc(var(--tab) + var(--sb) + 84px)}
-  body.hasmini #toast{bottom:calc(var(--tab) + var(--sb) + 78px)}
+  #player.mini .mini-btn{display:flex}
+  .mini-btn{position:absolute;top:6px;z-index:3;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;align-items:center;justify-content:center}
+  #mPlay{left:6px}#mClose{right:6px}
+  .mini-btn svg{width:18px;height:18px;fill:currentColor}
+  .mini-btn svg.ic{width:16px;height:16px;fill:none}
+  body.hasmini main{padding-bottom:calc(var(--tab) + var(--sb) + var(--mw) * 9 / 16 + 30px)}
+  body.hasmini #toast{bottom:calc(var(--tab) + var(--sb) + var(--mw) * 9 / 16 + 24px)}
   .rh{font-size:16px;font-weight:700;margin:26px 0 12px}
   .ptop{font-size:20px;font-weight:700}
   .list.first{margin-top:22px}
@@ -262,7 +246,6 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
     <div id="yt"></div>
     <div class="shield" id="shield"></div>
   </div>
-  <div class="mini-bg"></div>
   <div class="mini-info mini-only"><div class="ttl" id="mTitle"></div><div class="sub" id="mChannel"></div></div>
   <button class="mini-btn mini-only" id="mPlay" aria-label="Tocar/pausar"></button>
   <button class="mini-btn mini-only" id="mClose" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -929,27 +912,21 @@ function miniTarget(){ // onde o vídeo fica no mini player
 }
 function endFly(){
   const pl = $('player'), f = $('frame');
-  pl.classList.remove('shrink');
+  pl.classList.remove('shrink', 'pop');
   f.style.transition = 'none'; f.style.transform = ''; f.style.transformOrigin = '';
   void f.offsetWidth; f.style.transition = '';
 }
 function animMini(){
-  const pl = $('player'), f = $('frame');
+  const pl = $('player');
   if(pl.classList.contains('shrink')) return;
   clearTimeout(animT);
-  const a = f.getBoundingClientRect(), b = miniTarget();
-  pl.style.setProperty('--mt', (b.top - pl.getBoundingClientRect().top + pl.scrollTop) + 'px');
-  updIcons();
-  f.style.transformOrigin = '0 0';
-  f.style.transition = 'transform ' + FLY + 'ms cubic-bezier(.32,.72,0,1)';
-  pl.classList.add('shrink');
-  requestAnimationFrame(() => {
-    f.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width}, ${b.height / a.height})`;
-  });
+  pl.classList.add('shrink'); // some rápido
   animT = setTimeout(() => {
     if(!pOn()) return;
-    endFly(); setMini(); // a barra já está visível, então a troca não pisca
-  }, FLY);
+    endFly(); pl.classList.add('pop'); setMini(); // troca de layout enquanto está invisível
+    void pl.offsetWidth;
+    animT = setTimeout(() => pl.classList.remove('pop'), 60); // dá tempo do vídeo se ajustar e aparece no canto
+  }, 140);
 }
 function minimize(){
   if(!pOn() || pMini()) return;
@@ -959,7 +936,7 @@ function minimize(){
 function expand(){
   if(!pMini()) return;
   clearTimeout(animT);
-  $('player').classList.remove('fadein');
+  $('player').classList.remove('fadein', 'pop');
   setFull(); slideIn();
   history.pushState({ p: 1 }, '');
 }
