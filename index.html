@@ -82,6 +82,7 @@
   .meta .txt{flex:1;min-width:0}
   .ttl{font-size:15px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .sub{font-size:13px;color:var(--mut);margin-top:3px}
+  .rec{color:var(--acc)}
   .x{width:40px;height:40px;border-radius:20px;color:var(--mut);flex:none;display:flex;align-items:center;justify-content:center}
   .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
   .msg{color:var(--mut);text-align:center;padding:40px 16px;font-size:15px}
@@ -205,6 +206,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   </section>
 
   <section class="view" id="v-subs">
+    <div class="subrow disc"><div class="nm">Sugestões no Início<small>Vídeos de canais em que você não é inscrito</small></div><button class="sw" id="discSw" aria-label="Sugestões no Início"></button></div>
     <div class="subtools"><input type="search" id="subQ" placeholder="Filtrar canais" autocomplete="off"></div>
     <p class="hint" id="subHint"></p>
     <div id="subList"></div>
@@ -357,7 +359,7 @@ function login(){
 }
 function logout(){
   if(token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token.v, ()=>{});
-  token = null; LS.del('tok'); LS.del('jaEntrou'); LS.del('feed'); LS.del('plId'); LS.del('subs');
+  token = null; LS.del('tok'); LS.del('jaEntrou'); LS.del('feed'); LS.del('plId'); LS.del('subs'); LS.del('disc'); LS.del('featCh');
   if(chan) delete chan.sub;
   render(); toast('Você saiu.');
 }
@@ -415,6 +417,7 @@ async function details(ids){
         thumb: bestThumb(v.snippet?.thumbnails),
         sec,
         live: v.snippet?.liveBroadcastContent,
+        cat: v.snippet?.categoryId,
         ar: w && h ? w / h : 16/9,
         short: sec > 0 && sec <= LIMITE_SHORT_SEG && h > w
       });
@@ -438,7 +441,7 @@ function cardHTML(v, extra = '', noCh = false){
 }
 function listHTML(vids, opts = {}){
   return vids.map(v => cardHTML(v, opts.extra?.(v), typeof opts.noCh === 'function' ? opts.noCh(v) : opts.noCh) +
-    (opts.remove ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : '') +
+    ((typeof opts.remove === 'function' ? opts.remove(v) : opts.remove) ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : '') +
     `</div></div>`).join('');
 }
 function renderList(el, vids, opts = {}){
@@ -459,8 +462,7 @@ function setBar(p){ const b=$('bar'); if(p===null){ b.classList.remove('on'); re
 async function loadHome(force){
   const el = $('homeList');
   const cache = LS.get('feed', null);
-  const hid = new Set(LS.get('hiddenCh', []));
-  if(cache && !force){ renderList(el, cache.items.filter(x => !hid.has(x.channelId)), { empty:'Nenhum vídeo recente.' }); }
+  if(cache && !force) renderHome(el, cache.items);
   if(!configOk()){ el.innerHTML = '<div class="msg">Cole sua chave de API e seu Client ID no topo do arquivo HTML.</div>'; return; }
   if(!hasToken() && !LS.get('subs', null)){ if(!cache) el.innerHTML = loginMsg('Entre para ver os vídeos dos seus canais.'); else toast('Toque em Entrar para atualizar.'); return; }
   if(cache && !force && Date.now() - cache.t < 30*60*1000) return; // cache de 30 min
@@ -493,13 +495,113 @@ async function loadHome(force){
     const old = new Set((cache?.items || []).map(x => x.id));
     const novos = vids.filter(x => !old.has(x.id)).length;
     LS.set('feed', { t: Date.now(), items: vids });
-    renderList(el, vids, { empty:'Nenhum vídeo recente.' });
+    renderHome(el, vids);
+    // 4) sugestões de canais em que você não é inscrito (erro aqui não derruba o Início)
+    if(discOn()){
+      setBar(0.92);
+      try{ await discover(vids, all.map(x => x.cid), force); renderHome(el, vids); }
+      catch(e){ if(e.auth) throw e; if(e.reason === 'quotaExceeded') toast(e.message); }
+    }
     if(force) toast(cache ? (novos ? (novos === 1 ? '1 vídeo novo' : novos + ' vídeos novos') : 'Nenhum vídeo novo desde a última vez') : 'Início atualizado');
   }catch(e){
     if(e.auth) el.innerHTML = cache ? el.innerHTML : loginMsg('Sessão expirada.');
     toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message);
   }finally{ homeBusy = false; setBar(null); }
 }
+
+/* ---------- Sugestões: vídeos de canais em que você não é inscrito ----------
+   Fontes (cota aproximada por atualização, guardada por 6 h):
+   - canais do Histórico do app que você não segue (0)
+   - canais dos vídeos que você curtiu no YouTube (1)
+   - canais em destaque das suas inscrições (1 por canal, até 25 por vez, guardado 7 dias)
+   - em alta no Brasil nas categorias que você mais vê (1 por categoria, 3 no máximo)
+   - uploads recentes dos canais escolhidos (1 por canal, até 20) + detalhes (~1 a cada 50 vídeos) */
+const SUGESTOES_A_CADA = 4;   // 1 sugestão depois de cada N vídeos das inscrições
+const MAX_SUGESTOES    = 40;
+function discOn(){ return LS.get('discOn', true); }
+function shuffle(a){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+async function discover(subVids, subIds, force){
+  const c = LS.get('disc', null), now = Date.now();
+  if(c && now - c.t < (force ? 15*60*1000 : 6*3600*1000)) return c.items;
+  const auth = !!hasToken();
+  const subs = new Set(subIds), no = new Set(LS.get('noRec', []));
+  const stop = e => { if(e.auth || e.reason === 'quotaExceeded') throw e; };
+  const cand = new Map();
+  const add = (cid, score, why) => {
+    if(!cid || subs.has(cid) || no.has(cid)) return;
+    const x = cand.get(cid) || { score: 0, best: 0, why };
+    x.score += score; if(score > x.best){ x.best = score; x.why = why; }
+    cand.set(cid, x);
+  };
+  // 1) canais que você assistiu aqui sem seguir
+  for(const h of getHist().slice(0, 100)) add(h.channelId, 2, 'Você assistiu');
+  // 2) vídeos que você curtiu
+  if(auth){ try{ const j = await yt('videos', { part:'snippet', myRating:'like', maxResults: 50 }); for(const v of j.items || []) add(v.snippet?.channelId, 3, 'Você curtiu um vídeo do canal'); }catch(e){ stop(e); } }
+  // 3) canais em destaque das suas inscrições
+  const fc = LS.get('featCh', {});
+  const names = new Map((LS.get('subs', { items: [] }).items || []).map(x => [x.cid, x.title]));
+  const pick = shuffle(subIds.filter(cid => !fc[cid] || now - fc[cid].t > 7*864e5)).slice(0, 25);
+  await pool(pick, 6, async cid => {
+    try{
+      const j = await yt('channelSections', { part:'contentDetails', channelId: cid }, { auth });
+      fc[cid] = { t: now, l: [...new Set((j.items || []).flatMap(s => s.contentDetails?.channels || []))].slice(0, 30) };
+    }catch(e){ stop(e); fc[cid] = { t: now, l: [] }; }
+  });
+  for(const k of Object.keys(fc)) if(!subs.has(k)) delete fc[k];
+  LS.set('featCh', fc);
+  for(const cid of subIds) for(const f of fc[cid]?.l || []) add(f, 1, 'Indicado por ' + (names.get(cid) || 'um canal que você segue'));
+  // 4) em alta nas suas categorias
+  const cats = {}; for(const v of subVids) if(v.cat) cats[v.cat] = (cats[v.cat] || 0) + 1;
+  const topCats = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  const why = new Map(), ids = [];
+  await pool(topCats, 3, async cat => {
+    try{ const j = await yt('videos', { part:'id', chart:'mostPopular', regionCode:'BR', videoCategoryId: cat, maxResults: 10 }, { auth }); for(const it of j.items || []) if(!why.has(it.id)){ ids.push(it.id); why.set(it.id, 'Em alta'); } }
+    catch(e){ stop(e); }
+  });
+  // 5) uploads recentes dos canais com mais pontos (com um pouco de sorteio para variar)
+  const chosen = [...cand].map(([cid, x]) => [cid, x, x.score + Math.random() * 2]).sort((a, b) => b[2] - a[2]).slice(0, 20);
+  await pool(chosen, 6, async ([cid, x]) => {
+    try{
+      const j = await yt('playlistItems', { part:'contentDetails', playlistId: 'UU' + cid.slice(2), maxResults: 3 }, { auth });
+      for(const it of j.items || []){ const id = it.contentDetails.videoId; ids.push(id); why.set(id, x.why); }
+    }catch(e){ stop(e); }
+  });
+  const lim = now - 60*864e5, seen = new Set(getHist().map(h => h.id)), per = {};
+  const vids = shuffle((await details(ids)).filter(v => !subs.has(v.channelId) && !no.has(v.channelId) && !seen.has(v.id) && new Date(v.published) > lim))
+    .filter(v => (per[v.channelId] = (per[v.channelId] || 0) + 1) <= 2)
+    .slice(0, MAX_SUGESTOES).map(v => ({ ...v, rec: why.get(v.id) }));
+  LS.set('disc', { t: now, items: vids });
+  return vids;
+}
+function discItems(){
+  if(!discOn()) return [];
+  const no = new Set(LS.get('noRec', [])), subs = new Set((LS.get('subs', { items: [] }).items || []).map(x => x.cid));
+  return (LS.get('disc', { items: [] }).items || []).filter(v => !no.has(v.channelId) && !subs.has(v.channelId));
+}
+function renderHome(el, items){
+  const hid = new Set(LS.get('hiddenCh', []));
+  const subs = items.filter(x => !hid.has(x.channelId)), disc = discItems();
+  const out = []; let d = 0;
+  subs.forEach((v, i) => { out.push(v); if((i + 1) % SUGESTOES_A_CADA === 0 && d < disc.length) out.push(disc[d++]); });
+  if(!subs.length) out.push(...disc);
+  renderList(el, out, {
+    empty: 'Nenhum vídeo recente.',
+    extra: v => v.rec ? `<span class="rec">${esc(v.rec)}</span>` : '',
+    remove: v => !!v.rec, rmKey: v => 'r' + v.channelId
+  });
+}
+function noRec(cid){
+  const no = new Set(LS.get('noRec', [])); no.add(cid); LS.set('noRec', [...no]);
+  renderHome($('homeList'), LS.get('feed', { items: [] }).items || []);
+  toast('Esse canal não vai mais ser sugerido');
+}
+function syncDiscSw(){ $('discSw').classList.toggle('on', discOn()); }
+syncDiscSw();
+$('discSw').addEventListener('click', () => {
+  LS.set('discOn', !discOn()); syncDiscSw();
+  const f = LS.get('feed', null); if(f && discOn()){ f.t = 0; LS.set('feed', f); }
+  toast(discOn() ? 'Sugestões ligadas no Início' : 'Sugestões desligadas');
+});
 
 /* ---------- Inscrições ---------- */
 async function fetchSubs(){
@@ -857,7 +959,7 @@ function renderHist(){
 /* ---------- Player ---------- */
 let playing = null;
 function findVid(id){
-  return detCache.get(id) || getHist().find(x=>x.id===id) || (LS.get('feed',{items:[]}).items||[]).find(x=>x.id===id)
+  return detCache.get(id) || getHist().find(x=>x.id===id) || (LS.get('feed',{items:[]}).items||[]).find(x=>x.id===id) || discItems().find(x=>x.id===id)
       || (lastSearch?.items||[]).find(x=>x.id===id);
 }
 /* Player: YouTube IFrame API com os controles normais do YouTube */
@@ -1026,7 +1128,7 @@ async function setAvatar(cid, vid){
   img.hidden = !url; if(url) img.src = url;
 }
 
-/* Recomendações: mais vídeos do mesmo canal (2 unidades de cota) + vídeos do seu Início */
+/* Recomendações: mais vídeos do mesmo canal (2 unidades de cota) + vídeos do seu Início (inscrições e sugestões) */
 const recCache = new Map();
 async function loadRecs(v){
   const el = $('recList'), myId = v.id;
@@ -1048,8 +1150,7 @@ async function loadRecs(v){
   const seen = new Set([myId]);
   const fresh = a => a.filter(x => x && !seen.has(x.id) && seen.add(x.id));
   const a = fresh(same).slice(0, 8);
-  const feed = (LS.get('feed', { items: [] }).items || []).filter(x => x.channelId !== chId);
-  for(let i = feed.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [feed[i], feed[k]] = [feed[k], feed[i]]; }
+  const feed = shuffle([...(LS.get('feed', { items: [] }).items || []), ...discItems()].filter(x => x.channelId !== chId));
   const b = fresh(feed).slice(0, 12);
   let html = '';
   if(a.length) html += `<div class="list first">${listHTML(a, { noCh: true })}</div>`;
@@ -1116,6 +1217,7 @@ document.addEventListener('click', async e => {
   if(rm){
     const key = rm.dataset.rm;
     if(current === 'history'){ LS.set('hist', getHist().filter(x => 'h' + x.ts !== key)); renderHist(); }
+    else if(current === 'home' && key[0] === 'r') noRec(key.slice(1));
     return;
   }
   const ch = t.closest('[data-ch]');
