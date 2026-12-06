@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vídeos</title>
+<title>Player</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Vídeos">
+<meta name="apple-mobile-web-app-title" content="Player">
 <meta name="theme-color" content="#0f0f0f" id="themeColor">
 <meta name="color-scheme" content="dark" id="colorScheme">
 <script>
@@ -316,7 +316,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 (function(){
   const base = location.href.split('#')[0].split('?')[0];
   const m = {
-    name:'Vídeos', short_name:'Vídeos', display:'standalone',
+    name:'Player', short_name:'Player', display:'standalone',
     start_url: base, scope: base.replace(/[^/]*$/, ''),
     background_color:'#0f0f0f', theme_color:'#0f0f0f',
     icons:[

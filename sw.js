@@ -1,6 +1,6 @@
-/* Service worker do app Vídeos: guarda a página para ela abrir mesmo sem internet.
+/* Service worker do app Player: guarda a página para ela abrir mesmo sem internet.
    Com internet, sempre busca a versão nova (assim as atualizações aparecem na hora). */
-const CACHE = 'videos-v1';
+const CACHE = 'player-v1';
 const PAGE = './';
 
 self.addEventListener('install', e => {
