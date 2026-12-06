@@ -37,7 +37,7 @@
     --bg:#0f0f0f; --card:#1a1a1a; --line:#262626; --tx:#f1f1f1; --mut:#9a9a9a; --acc:#8f7bff; --soft:rgba(143,123,255,.16);
     --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
     --sl:env(safe-area-inset-left); --sr:env(safe-area-inset-right);
-    --tab:56px; --mw:min(46vw, 250px);
+    --tab:52px; --mw:min(46vw, 250px);
     --menu:#1c1c1c; --swoff:#3a3a3a; --sk:#222;
   }
   /* tema claro (Ajustes do app: Automático segue o iPhone) */
@@ -138,11 +138,11 @@
   .row{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px;color:var(--mut);font-size:13px}
   nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg);
     border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
-  nav button{flex:1;height:var(--tab);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--mut)}
+  nav button{flex:1;height:var(--tab);display:flex;align-items:center;justify-content:center;color:var(--mut)}
   nav button.on{color:var(--tx);font-weight:600}
-  nav i{display:flex;align-items:center;justify-content:center;width:52px;height:28px;border-radius:14px;transition:background .15s}
+  nav i{display:flex;align-items:center;justify-content:center;width:60px;height:34px;border-radius:17px;transition:background .15s}
   nav button.on i{background:var(--soft);color:var(--acc)}
-  nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #player{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;overflow-y:auto}
   #player.on{display:flex}
   #player{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease;will-change:transform}
@@ -301,10 +301,10 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 </main>
 
 <nav>
-  <button data-v="home" class="on"><i><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></i>Início</button>
-  <button data-v="search"><i><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></i>Buscar</button>
-  <button data-v="subs"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></i>Inscrições</button>
-  <button data-v="history"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>Histórico</button>
+  <button data-v="home" class="on" aria-label="Início"><i><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></i></button>
+  <button data-v="search" aria-label="Buscar"><i><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></i></button>
+  <button data-v="subs" aria-label="Inscrições"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></i></button>
+  <button data-v="history" aria-label="Histórico"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i></button>
 </nav>
 
 <div id="player">
