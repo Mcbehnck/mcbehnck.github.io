@@ -102,9 +102,9 @@
   #player.enter{transform:translateY(100%);opacity:.4;transition:none}
   #player.leave{transform:translateY(100%);opacity:0}
   /* minimizar: o player some rápido e o vídeo aparece flutuando no canto (sem animar o iframe, que piscava) */
-  #player.shrink{opacity:0;transition:opacity .14s ease}
-  #player.mini{transform-origin:100% 100%;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
-  #player.pop{opacity:0;transform:scale(.85);transition:none}
+  #player.shrink{opacity:0;transition:opacity .2s ease-out}
+  #player.mini{transition:opacity .3s ease-in-out}
+  #player.pop{opacity:0;transition:none}
   .view.on{animation:vIn .22s ease}
   #v-channel.on,#v-playlist.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
   @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -925,8 +925,8 @@ function animMini(){
     if(!pOn()) return;
     endFly(); pl.classList.add('pop'); setMini(); // troca de layout enquanto está invisível
     void pl.offsetWidth;
-    animT = setTimeout(() => pl.classList.remove('pop'), 60); // dá tempo do vídeo se ajustar e aparece no canto
-  }, 140);
+    animT = setTimeout(() => pl.classList.remove('pop'), 90); // dá tempo do vídeo se ajustar e aparece no canto
+  }, 200);
 }
 function minimize(){
   if(!pOn() || pMini()) return;
