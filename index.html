@@ -44,6 +44,11 @@
   .chhead{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px 2px 22px;text-align:center}
   .chhead img{width:104px;height:104px;border-radius:52px;background:var(--card);object-fit:cover;flex:none}
   .chhead .sub{font-size:14px}
+  .tabs{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:22px;margin:0 2px 18px}
+  .tabs button{flex:1;height:36px;border-radius:18px;font-weight:600;font-size:14px;color:var(--mut);transition:background .2s,color .2s}
+  .tabs button.on{background:var(--soft);color:var(--acc)}
+  .dur.pl{display:flex;align-items:center;gap:4px}
+  .dur.pl svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
   .pill{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:17px;background:var(--card);color:var(--tx);font-weight:600;font-size:13px;flex:none}
   .pill.danger{background:rgba(255,91,91,.16);color:#ff5b5b}
   .more{display:flex;margin:20px auto 0}
@@ -101,7 +106,7 @@
   #player.mini.fadein{background-color:transparent;border-top-color:transparent}
   #player.mini.fadein .mini-only{opacity:0}
   .view.on{animation:vIn .22s ease}
-  #v-channel.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
+  #v-channel.on,#v-playlist.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
   @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @keyframes vSide{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
   button{transition:opacity .15s,transform .15s,background .15s}
@@ -200,10 +205,21 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 
   <section class="view" id="v-channel">
     <div class="chhead"><img id="cAv" alt=""><div class="sub" id="cInfo"></div></div>
-    <div class="list" id="cList"></div>
-    <button class="pill more" id="cMore" hidden>Carregar mais</button>
+    <div class="tabs" id="cTabs"><button data-ct="v" class="on">Vídeos</button><button data-ct="p">Playlists</button></div>
+    <div id="cVids">
+      <div class="list" id="cList"></div>
+      <button class="pill more" id="cMore" hidden>Carregar mais</button>
+    </div>
+    <div id="cPls" hidden>
+      <div class="list" id="plList"></div>
+      <button class="pill more" id="plMore" hidden>Carregar mais</button>
+    </div>
   </section>
 
+  <section class="view" id="v-playlist">
+    <div class="list" id="plVids"></div>
+    <button class="pill more" id="plvMore" hidden>Carregar mais</button>
+  </section>
   <section class="view" id="v-history">
     <div class="row" id="histRow" style="display:none"><span id="histCount"></span><button class="pill danger" id="clearHist">Apagar tudo</button></div>
     <div class="list" id="histList"></div>
@@ -412,7 +428,7 @@ function cardHTML(v, extra = '', noCh = false){
     <div class="meta"><div class="txt" data-play="${esc(v.id)}"><div class="ttl">${esc(v.title)}</div><div class="sub">${sub}</div></div>`;
 }
 function listHTML(vids, opts = {}){
-  return vids.map(v => cardHTML(v, opts.extra?.(v), opts.noCh) +
+  return vids.map(v => cardHTML(v, opts.extra?.(v), typeof opts.noCh === 'function' ? opts.noCh(v) : opts.noCh) +
     (opts.remove ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : '') +
     `</div></div>`).join('');
 }
@@ -549,9 +565,11 @@ function fmtNum(n){
 function openChannel(cid, name){
   if(!cid) return;
   if(pOn() && !pMini()) minimize(); // o vídeo continua no mini player
-  if(current !== 'channel') chanPrev = current;
+  if(current !== 'channel' && current !== 'playlist') chanPrev = current;
   if(chan && chan.cid === cid && chan.items.length){ show('channel'); return; } // mesmo canal: reaproveita a lista
-  chan = { cid, name: (name || '').trim(), token: null, done: false, items: [] };
+  chan = { cid, name: (name || '').trim(), token: null, done: false, items: [], pl: null, scroll: 0 };
+  chanTab('v');
+  $('plList').innerHTML = ''; $('plMore').hidden = true;
   const sub = (LS.get('subs', { items: [] }).items.find(x => x.cid === cid) || {});
   if(!chan.name) chan.name = sub.title || 'Canal';
   $('cInfo').textContent = sub.cid ? 'Inscrito' : '';
@@ -597,8 +615,99 @@ async function loadChannelPage(){
 }
 $('cMore').addEventListener('click', loadChannelPage);
 // carrega mais sozinho ao chegar perto do fim da lista
-if('IntersectionObserver' in window) new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'channel') loadChannelPage(); }, { rootMargin: '600px' }).observe($('cMore'));
-$('hBack').addEventListener('click', () => show(chanPrev || 'home'));
+if('IntersectionObserver' in window) new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'channel' && chan?.tab !== 'p') loadChannelPage(); }, { rootMargin: '600px' }).observe($('cMore'));
+$('hBack').addEventListener('click', () => {
+  if(current === 'playlist'){ show('channel'); window.scrollTo(0, chan?.scroll || 0); return; }
+  show(chanPrev || 'home');
+});
+
+/* Abas do canal: Vídeos | Playlists (playlists só carregam quando a aba é aberta: 1 unidade a cada 50) */
+function chanTab(t){
+  document.querySelectorAll('#cTabs button').forEach(b => b.classList.toggle('on', b.dataset.ct === t));
+  $('cVids').hidden = t !== 'v'; $('cPls').hidden = t !== 'p';
+  if(chan) chan.tab = t;
+  if(t === 'p' && chan && !chan.pl) loadPlaylists();
+}
+$('cTabs').addEventListener('click', e => { const b = e.target.closest('[data-ct]'); if(b) chanTab(b.dataset.ct); });
+const PL_ICON = '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>';
+function plCardHTML(p){
+  const n = p.count === 1 ? '1 vídeo' : fmtNum(p.count) + ' vídeos';
+  return `<div class="card"><button class="thumb" data-pl="${esc(p.id)}" aria-label="Abrir playlist">
+      ${p.thumb ? `<img loading="lazy" src="${esc(p.thumb)}" alt="">` : ''}
+      <span class="dur pl">${PL_ICON}${esc(n)}</span>
+    </button>
+    <div class="meta"><div class="txt" data-pl="${esc(p.id)}"><div class="ttl">${esc(p.title)}</div></div></div></div>`;
+}
+let plBusy = false;
+async function loadPlaylists(){
+  const c = chan; if(!c || plBusy) return;
+  if(!c.pl) c.pl = { token: null, done: false, items: [] };
+  if(c.pl.done) return;
+  if(!configOk()){ $('plList').innerHTML = '<div class="msg">Configure a chave de API no topo do arquivo.</div>'; return; }
+  plBusy = true;
+  if(!c.pl.items.length) $('plList').innerHTML = '<div class="msg">Carregando…</div>';
+  $('plMore').textContent = 'Carregando…';
+  try{
+    const j = await yt('playlists', { part:'snippet,contentDetails', channelId: c.cid, maxResults: 50, pageToken: c.pl.token || undefined }, { auth: !!hasToken() });
+    if(chan !== c) return;
+    const items = (j.items || []).filter(p => +p.contentDetails?.itemCount > 0).map(p => ({
+      id: p.id, title: p.snippet?.title || 'Playlist', count: +p.contentDetails.itemCount, thumb: bestThumb(p.snippet?.thumbnails)
+    }));
+    const first = !c.pl.items.length;
+    c.pl.items.push(...items);
+    c.pl.token = j.nextPageToken || null; c.pl.done = !c.pl.token;
+    if(first) $('plList').innerHTML = '';
+    if(items.length) $('plList').insertAdjacentHTML('beforeend', items.map(plCardHTML).join(''));
+    if(!c.pl.items.length && c.pl.done) $('plList').innerHTML = '<div class="msg">Este canal não tem playlists públicas.</div>';
+  }catch(e){
+    if(chan === c && !c.pl.items.length){ $('plList').innerHTML = `<div class="msg">${esc(e.message)}</div>`; c.pl = null; }
+    else toast(e.message);
+  }finally{
+    plBusy = false;
+    if(chan === c && c.pl){ $('plMore').hidden = c.pl.done; $('plMore').textContent = 'Carregar mais'; }
+  }
+}
+$('plMore').addEventListener('click', loadPlaylists);
+
+/* Página da playlist: vídeos em ordem (sem Shorts), 50 por vez (~2 unidades) */
+let plist = null, plvBusy = false;
+function openPlaylist(id){
+  const p = chan?.pl?.items.find(x => x.id === id); if(!p) return;
+  if(current === 'channel') chan.scroll = window.scrollY;
+  if(!plist || plist.id !== id){
+    plist = { id, name: p.title, token: null, done: false, items: [] };
+    $('plVids').innerHTML = '<div class="msg">Carregando…</div>'; $('plvMore').hidden = true;
+    show('playlist');
+    loadPlaylistVids();
+  } else show('playlist');
+}
+async function loadPlaylistVids(){
+  const pl = plist; if(!pl || pl.done || plvBusy) return;
+  plvBusy = true; $('plvMore').textContent = 'Carregando…';
+  try{
+    const j = await yt('playlistItems', { part:'contentDetails', playlistId: pl.id, maxResults: 50, pageToken: pl.token || undefined }, { auth: !!hasToken() });
+    const vids = await details((j.items || []).map(i => i.contentDetails.videoId));
+    if(plist !== pl) return;
+    pl.token = j.nextPageToken || null; pl.done = !pl.token;
+    const first = !pl.items.length;
+    pl.items.push(...vids);
+    if(first) $('plVids').innerHTML = '';
+    if(vids.length) $('plVids').insertAdjacentHTML('beforeend', listHTML(vids, { noCh: v => v.channelId === chan?.cid }));
+    if(!pl.items.length && pl.done) $('plVids').innerHTML = '<div class="msg">Nenhum vídeo (sem contar Shorts).</div>';
+    else if(!vids.length && !pl.done){ plvBusy = false; return loadPlaylistVids(); }
+  }catch(e){
+    if(plist === pl && !pl.items.length) $('plVids').innerHTML = `<div class="msg">${esc(e.message)}</div>`;
+    else toast(e.message);
+  }finally{
+    plvBusy = false;
+    if(plist === pl){ $('plvMore').hidden = pl.done; $('plvMore').textContent = 'Carregar mais'; }
+  }
+}
+$('plvMore').addEventListener('click', loadPlaylistVids);
+if('IntersectionObserver' in window){
+  new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'channel' && chan?.tab === 'p') loadPlaylists(); }, { rootMargin: '600px' }).observe($('plMore'));
+  new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'playlist') loadPlaylistVids(); }, { rootMargin: '600px' }).observe($('plvMore'));
+}
 $('pChan').addEventListener('click', () => {
   const cid = playing?.channelId || detCache.get(playing?.id)?.channelId;
   if(cid) openChannel(cid, playing.channel);
@@ -851,9 +960,10 @@ function show(v){
   current = v;
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : TITLES[v];
-  $('hBack').hidden = v !== 'channel';
-  document.querySelector('header').classList.toggle('inch', v === 'channel');
+  $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : v === 'playlist' ? (plist?.name || 'Playlist') : TITLES[v];
+  const inner = v === 'channel' || v === 'playlist';
+  $('hBack').hidden = !inner;
+  document.querySelector('header').classList.toggle('inch', inner);
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
@@ -865,7 +975,7 @@ function updateHeader(){
   const b = $('hAction');
   const logged = hasToken();
   // estado do login: verde = conectado, vermelho = desconectado (toque para entrar)
-  b.hidden = current === 'channel'; // na página do canal o espaço fica para o nome
+  b.hidden = current === 'channel' || current === 'playlist'; // nas páginas de canal/playlist o espaço fica para o nome
   b.className = 'hbtn ' + (logged ? 'ok' : 'off');
   b.textContent = logged ? 'Conectado' : 'Desconectado';
   b.dataset.act = logged ? '' : 'login';
@@ -901,6 +1011,8 @@ document.addEventListener('click', async e => {
   }
   const ch = t.closest('[data-ch]');
   if(ch){ openChannel(ch.dataset.ch, ch.dataset.name || ch.firstChild?.textContent || ''); return; }
+  const pl = t.closest('[data-pl]');
+  if(pl){ openPlaylist(pl.dataset.pl); return; }
   const p = t.closest('[data-play]');
   if(p) openPlayer(p.dataset.play);
 });
