@@ -182,8 +182,11 @@
   #player.mini .frame{width:100%;height:auto;aspect-ratio:16/9}
   #player.mini .shield{pointer-events:auto}
   #player.mini .mini-btn{display:flex}
-  .mini-btn{position:absolute;top:6px;z-index:3;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;align-items:center;justify-content:center}
-  #mPlay{left:6px}#mClose{right:6px}
+  /* área de toque de 48px; o círculo visível fica no meio dela */
+  .mini-btn{position:absolute;top:0;z-index:3;width:48px;height:48px;background:none;color:#fff;align-items:center;justify-content:center}
+  .mini-btn::before{content:'';position:absolute;inset:8px;border-radius:50%;background:rgba(0,0,0,.6)}
+  .mini-btn svg{position:relative}
+  #mPlay{left:0}#mClose{right:0}
   .mini-btn svg{width:18px;height:18px;fill:currentColor}
   .mini-btn svg.ic{width:16px;height:16px;fill:none}
   body.hasmini main{padding-bottom:calc(var(--tab) + var(--sb) + var(--mw) * 9 / 16 + 30px)}
