@@ -131,7 +131,7 @@
   .msg button{margin-top:14px}
   .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:4px 0 14px;display:none}
   .bar.on{display:block}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-  form.s{display:flex;gap:8px;margin-bottom:6px}
+  form.s{display:flex;gap:8px;margin-bottom:14px}
   .ibtn.sbtn{width:44px;height:44px;border-radius:22px}
   form.s input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 16px;font-size:16px;outline:none}
     .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
@@ -261,13 +261,11 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
       <input type="search" id="q" placeholder="Buscar vídeos e canais" enterkeyhint="search">
       <button class="ibtn sbtn" type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     </form>
-    <p class="hint">Cada busca gasta 100 unidades da cota diária (10.000). Repetir a mesma busca em até 2 h não gasta nada.</p>
     <div class="list" id="searchList"></div>
   </section>
 
   <section class="view" id="v-subs">
     <div class="subtools"><input type="search" id="subQ" placeholder="Filtrar canais" autocomplete="off"></div>
-    <p class="hint" id="subHint"></p>
     <div id="subList"></div>
   </section>
 
@@ -741,12 +739,10 @@ async function fetchSubs(){
 }
 function renderSubs(){
   const data = LS.get('subs', null), el = $('subList');
-  if(!data){ el.innerHTML = hasToken() ? '<div class="msg">Carregando…</div>' : loginMsg('Entre para ver suas inscrições.'); $('subHint').textContent = ''; return; }
+  if(!data){ el.innerHTML = hasToken() ? '<div class="msg">Carregando…</div>' : loginMsg('Entre para ver suas inscrições.'); return; }
   const hidden = new Set(LS.get('hiddenCh', []));
   const q = $('subQ').value.trim().toLowerCase();
   const list = data.items.filter(x => !q || x.title.toLowerCase().includes(q));
-  const on = data.items.filter(x => !hidden.has(x.cid)).length;
-  $('subHint').textContent = `${data.items.length} canais · ${on} aparecem no Início. Use a chave para mostrar ou esconder um canal do Início.`;
   el.innerHTML = list.length ? list.map(x => `<div class="subrow">
       ${x.thumb ? `<img loading="lazy" src="${esc(x.thumb)}" alt="" data-ch="${esc(x.cid)}" data-name="${esc(x.title)}">` : `<span class="av" data-ch="${esc(x.cid)}" data-name="${esc(x.title)}"></span>`}
       <div class="nm" data-ch="${esc(x.cid)}" data-name="${esc(x.title)}">${esc(x.title)}<small>${hidden.has(x.cid) ? 'Fora do Início' : 'No Início'}</small></div>
@@ -803,7 +799,6 @@ function toggleFeed(cid){
   sw.classList.toggle('on', !off);
   const sm = sw.parentElement.querySelector('.nm small'); if(sm) sm.textContent = off ? 'Fora do Início' : 'No Início';
   const data = LS.get('subs', { items: [] });
-  $('subHint').textContent = `${data.items.length} canais · ${data.items.filter(x => !h.has(x.cid)).length} aparecem no Início. Use a chave para mostrar ou esconder um canal do Início.`;
 }
 async function unsubscribe(cid, btn){
   const data = LS.get('subs', { items: [] }); const x = data.items.find(i => i.cid === cid); if(!x) return;
