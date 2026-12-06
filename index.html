@@ -183,7 +183,6 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   <button class="hbtn" id="hAction"></button>
 </header>
 <div class="acct" id="acct" hidden>
-  <button id="ytLogin"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>Entrar no YouTube (Premium)</button>
   <button id="logoutBtn" class="out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>Sair da conta Google</button>
 </div>
 
@@ -1103,11 +1102,6 @@ $('hAction').addEventListener('click', () => {
 document.addEventListener('click', e => { if(!$('acct').hidden && !e.target.closest('#acct,#hAction')) $('acct').hidden = true; }, true);
 window.addEventListener('scroll', () => { if(!$('acct').hidden) $('acct').hidden = true; }, { passive: true });
 $('logoutBtn').addEventListener('click', () => { $('acct').hidden = true; if(confirm('Sair da conta Google?')) logout(); });
-$('ytLogin').addEventListener('click', () => {
-  $('acct').hidden = true;
-  window.open('https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=' +
-    encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&next=%2F'), '_blank');
-});
 $('searchForm').addEventListener('submit', e => {
   e.preventDefault();
   const q = $('q').value.trim(); if(!q) return;
