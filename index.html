@@ -85,7 +85,7 @@
   form.s input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 16px;font-size:16px;outline:none}
     .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
   .row{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px;color:var(--mut);font-size:13px}
-  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(15,15,15,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg);-webkit-transform:translateZ(0);transform:translateZ(0);
     border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
   nav button{flex:1;height:var(--tab);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--mut)}
   nav button.on{color:var(--tx);font-weight:600}
@@ -797,10 +797,13 @@ function togglePlay(){
   setTimeout(() => { let st = -1; try{ st = ytp.getPlayerState(); }catch{} if(st !== 1 && st !== 3 && pMini()){ expand(); toast('Toque no vídeo para dar play'); } }, 1500);
 }
 /* tamanho da tela (usado no layout deitado) */
+let lastWH = '';
 function layoutPlayer(){
+  if(!pOn()) return; // com o player fechado não precisa (a barra do Safari muda a altura ao chegar no fim da página)
   const W = window.innerWidth, H = window.innerHeight;
-  document.documentElement.style.setProperty('--W', W + 'px');
-  document.documentElement.style.setProperty('--H', H + 'px');
+  if(lastWH === W + 'x' + H) return; lastWH = W + 'x' + H;
+  $('player').style.setProperty('--W', W + 'px');
+  $('player').style.setProperty('--H', H + 'px');
 }
 window.addEventListener('resize', layoutPlayer);
 window.addEventListener('orientationchange', () => { layoutPlayer(); setTimeout(layoutPlayer, 300); setTimeout(layoutPlayer, 800); });
