@@ -44,9 +44,10 @@
   .chhead{display:flex;flex-direction:column;align-items:center;gap:12px;margin:10px 2px 22px;text-align:center}
   .chhead img{width:104px;height:104px;border-radius:52px;background:var(--card);object-fit:cover;flex:none}
   .chhead .sub{font-size:14px}
-  .tabs{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:22px;margin:0 2px 18px}
-  .tabs button{flex:1;height:36px;border-radius:18px;font-weight:600;font-size:14px;color:var(--mut);transition:background .2s,color .2s}
+  .tabs{display:flex;justify-content:center;gap:12px;margin:0 2px 20px}
+  .tabs button{width:64px;height:42px;border-radius:21px;background:var(--card);color:var(--mut);display:flex;align-items:center;justify-content:center;transition:background .2s,color .2s}
   .tabs button.on{background:var(--soft);color:var(--acc)}
+  .tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .dur.pl{display:flex;align-items:center;gap:4px}
   .dur.pl svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
   .pill{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:17px;background:var(--card);color:var(--tx);font-weight:600;font-size:13px;flex:none}
@@ -61,7 +62,6 @@
   .sw.on{background:var(--acc)}.sw.on::after{left:21px}
     .subtools{display:flex;gap:8px;margin:0 0 12px}
   .subtools input{flex:1;min-width:0;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 14px;font-size:16px;outline:none}
-  .logout{display:flex;margin:28px auto 0}
   main{padding:12px calc(var(--sr) + 12px) calc(var(--tab) + var(--sb) + 20px) calc(var(--sl) + 12px)}
   .view{display:none}.view.on{display:block}
   .list{display:flex;flex-direction:column;gap:18px}
@@ -147,14 +147,17 @@
   .ptop{font-size:20px;font-weight:700}
   .list.first{margin-top:22px}
   .pinfo{padding:14px calc(var(--sr) + 16px) calc(var(--sb) + 20px) calc(var(--sl) + 16px)}
-  .pinfo h2{font-size:18px;margin:0 0 6px;font-weight:700}
+  .pinfo h2{font-size:18px;margin:0 0 6px;font-weight:700;text-align:center}
+  #pChan{display:flex;width:fit-content;margin:10px auto 0}
   .pinfo .sub{font-size:14px}
   .chan{display:inline-flex;align-items:center;gap:10px;margin-top:10px;max-width:100%;cursor:pointer}
   .chan img{width:36px;height:36px;border-radius:18px;background:var(--card);object-fit:cover;flex:none}
   .chan .sub{margin:0;color:var(--tx);font-weight:600}
-  .prem{margin:28px 0 0;padding:14px;border-radius:14px;background:var(--card);font-size:13px;color:var(--mut)}
-  .prem b{color:var(--tx);font-size:15px;display:block;margin-bottom:4px}
-  .prem .btn{margin-top:12px}
+  .acct{position:fixed;z-index:7;top:calc(var(--st) + 54px);right:calc(var(--sr) + 12px);min-width:240px;padding:6px;border-radius:16px;background:#1c1c1c;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:2px;animation:vIn .18s ease}
+  .acct button{height:46px;padding:0 12px;border-radius:12px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:var(--acc);text-align:left}
+  .acct button:active{background:var(--soft)}
+  .acct .out{color:#ff5b5b}
+  .acct svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
   #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1);max-width:90vw;text-align:center}
   #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -178,6 +181,10 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   <h1 id="title">Início</h1>
   <button class="hbtn" id="hAction"></button>
 </header>
+<div class="acct" id="acct" hidden>
+  <button id="ytLogin"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>Entrar no YouTube (Premium)</button>
+  <button id="logoutBtn" class="out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>Sair da conta Google</button>
+</div>
 
 <main>
   <div id="ptr"></div>
@@ -199,13 +206,11 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
     <div class="subtools"><input type="search" id="subQ" placeholder="Filtrar canais" autocomplete="off"></div>
     <p class="hint" id="subHint"></p>
     <div id="subList"></div>
-    <div class="prem"><b>YouTube Premium (sem anúncios)</b>Para o player reconhecer seu Premium, entre na sua conta do YouTube por aqui uma vez. O app da tela de início tem login separado do Safari.<br><button class="btn" id="ytLogin">Entrar no YouTube</button></div>
-    <button class="pill danger logout" id="logoutBtn" hidden>Sair da conta Google</button>
   </section>
 
   <section class="view" id="v-channel">
     <div class="chhead"><img id="cAv" alt=""><div class="sub" id="cInfo"></div></div>
-    <div class="tabs" id="cTabs"><button data-ct="v" class="on">Vídeos</button><button data-ct="p">Playlists</button></div>
+    <div class="tabs" id="cTabs"><button data-ct="v" class="on" aria-label="Vídeos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg></button><button data-ct="p" aria-label="Playlists"><svg viewBox="0 0 24 24"><path d="M4 6h13M4 11h13M4 16h7"/><path d="m15 14 5 3-5 3z"/></svg></button></div>
     <div id="cVids">
       <div class="list" id="cList"></div>
       <button class="pill more" id="cMore" hidden>Carregar mais</button>
@@ -979,7 +984,7 @@ function updateHeader(){
   b.className = 'hbtn ' + (logged ? 'ok' : 'off');
   b.textContent = logged ? 'Conectado' : 'Desconectado';
   b.dataset.act = logged ? '' : 'login';
-  $('logoutBtn').hidden = !logged;
+  if(!logged) $('acct').hidden = true;
 }
 function render(){ updateHeader(); show(current); }
 setInterval(updateHeader, 30000); // o login vence sozinho depois de ~1 h
@@ -988,10 +993,15 @@ setInterval(updateHeader, 30000); // o login vence sozinho depois de ~1 h
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if(b) show(b.dataset.v); });
 $('hAction').addEventListener('click', () => {
   const a = $('hAction').dataset.act;
-  if(a === 'login') login();
+  if(a === 'login'){ login(); return; }
+  $('acct').hidden = !$('acct').hidden; // conectado: abre o menu da conta
 });
-$('logoutBtn').addEventListener('click', () => { if(confirm('Sair da conta Google?')) logout(); });
+// o menu fecha ao tocar fora dele ou rolar a tela
+document.addEventListener('click', e => { if(!$('acct').hidden && !e.target.closest('#acct,#hAction')) $('acct').hidden = true; }, true);
+window.addEventListener('scroll', () => { if(!$('acct').hidden) $('acct').hidden = true; }, { passive: true });
+$('logoutBtn').addEventListener('click', () => { $('acct').hidden = true; if(confirm('Sair da conta Google?')) logout(); });
 $('ytLogin').addEventListener('click', () => {
+  $('acct').hidden = true;
   window.open('https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=' +
     encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&next=%2F'), '_blank');
 });
