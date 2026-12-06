@@ -729,8 +729,8 @@ function renderSubs(){
   const on = data.items.filter(x => !hidden.has(x.cid)).length;
   $('subHint').textContent = `${data.items.length} canais · ${on} aparecem no Início. Use a chave para mostrar ou esconder um canal do Início.`;
   el.innerHTML = list.length ? list.map(x => `<div class="subrow">
-      ${x.thumb ? `<img loading="lazy" src="${esc(x.thumb)}" alt="">` : '<span class="av"></span>'}
-      <div class="nm" data-ch="${esc(x.cid)}">${esc(x.title)}<small>${hidden.has(x.cid) ? 'Fora do Início' : 'No Início'}</small></div>
+      ${x.thumb ? `<img loading="lazy" src="${esc(x.thumb)}" alt="" data-ch="${esc(x.cid)}" data-name="${esc(x.title)}">` : `<span class="av" data-ch="${esc(x.cid)}" data-name="${esc(x.title)}"></span>`}
+      <div class="nm" data-ch="${esc(x.cid)}" data-name="${esc(x.title)}">${esc(x.title)}<small>${hidden.has(x.cid) ? 'Fora do Início' : 'No Início'}</small></div>
       <button class="sw${hidden.has(x.cid) ? '' : ' on'}" data-feed="${esc(x.cid)}" aria-label="Mostrar no Início"></button>
       <button class="pill" data-unsub="${esc(x.cid)}">Cancelar</button>
     </div>`).join('') : '<div class="msg">Nenhum canal encontrado.</div>';
