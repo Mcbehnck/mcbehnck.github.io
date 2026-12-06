@@ -88,7 +88,8 @@
   .dur.pl svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
   .pill{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border-radius:17px;background:var(--card);color:var(--tx);font-weight:600;font-size:13px;flex:none}
   .pill.danger{background:rgba(255,91,91,.16);color:#ff5b5b}
-  .more{display:flex;margin:20px auto 0}
+  .more{display:flex;margin:22px auto 0;height:44px;padding:0 22px;border-radius:22px;background:var(--soft);color:var(--acc);font-size:15px}
+  .more:disabled{opacity:.6}
   .subrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
   .subrow img,.subrow .av{width:44px;height:44px;border-radius:22px;flex:none;background:var(--card);object-fit:cover}
   .subrow .nm{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -656,21 +657,51 @@ function renderHome(el, items, keepPage){
     else out.push(rec.splice(Math.floor(rnd() * Math.min(JANELA, rec.length)), 1)[0]);
   }
   homeAll = spread(out).concat(spread(extra));
-  if(!keepPage) homeShown = PAGINA;
+  if(!keepPage){ homeShown = PAGINA; olderTok = {}; olderEnd = false; olderVids = []; }
+  const inAll = new Set(homeAll.map(v => v.id)); homeAll = homeAll.concat(olderVids.filter(v => !inAll.has(v.id)));
   showHome(el);
 }
 /* Início em páginas: mostra PAGINA cards e o botão "Carregar mais" acrescenta outros PAGINA */
 const PAGINA = 30;
 let homeAll = [], homeShown = PAGINA;
+const homeExtra = v => v.views ? fmtNum(v.views) + ' visualizações' : '';
+let olderTok = {}, olderEnd = false, olderBusy = false, olderVids = []; // páginas de uploads mais antigos, por canal (só nesta sessão)
 function showHome(el = $('homeList')){
-  renderList(el, homeAll.slice(0, homeShown), { empty: 'Nenhum vídeo recente.', extra: v => v.views ? fmtNum(v.views) + ' visualizações' : '' });
-  $('homeMore').hidden = homeShown >= homeAll.length;
+  renderList(el, homeAll.slice(0, homeShown), { empty: 'Nenhum vídeo recente.', extra: homeExtra });
+  $('homeMore').hidden = !homeAll.length || (homeShown >= homeAll.length && olderEnd);
 }
-$('homeMore').addEventListener('click', () => {
-  const html = listHTML(homeAll.slice(homeShown, homeShown + PAGINA), { extra: v => v.views ? fmtNum(v.views) + ' visualizações' : '' });
+/* Quando a lista acaba, busca uploads mais antigos de cada canal (1 unidade por canal + 1 a cada 50 vídeos) */
+async function fetchOlder(){
+  const hid = new Set(LS.get('hiddenCh', []));
+  const chans = (LS.get('subs', { items: [] }).items || []).map(x => x.cid).filter(c => !hid.has(c) && olderTok[c] !== null);
+  if(!chans.length){ olderEnd = true; return 0; }
+  const shown = new Set(homeAll.map(v => v.id)), seen = new Set(getHist().map(h => h.id)), ids = [];
+  await pool(chans, 8, async cid => {
+    const j = await yt('playlistItems', { part:'contentDetails', playlistId: 'UU' + cid.slice(2), maxResults: 15, pageToken: olderTok[cid] || undefined }, { auth: !!hasToken() });
+    olderTok[cid] = j.nextPageToken || null;
+    for(const it of j.items || []) if(!shown.has(it.contentDetails.videoId)) ids.push(it.contentDetails.videoId);
+  });
+  if(chans.every(c => olderTok[c] === null)) olderEnd = true;
+  const vids = (await details(ids)).filter(v => !shown.has(v.id) && !seen.has(v.id));
+  const add = spread(shuffle(vids)); olderVids = olderVids.concat(add); homeAll = homeAll.concat(add);
+  return vids.length;
+}
+$('homeMore').addEventListener('click', async () => {
+  const b = $('homeMore');
+  if(homeShown >= homeAll.length){
+    if(olderBusy) return; olderBusy = true;
+    b.disabled = true; b.textContent = 'Carregando…';
+    try{
+      // tenta algumas vezes caso uma página venha só com vídeos já vistos ou Shorts
+      for(let i = 0; i < 3 && homeShown >= homeAll.length && !olderEnd; i++) await fetchOlder();
+    }catch(e){ toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message); }
+    finally{ olderBusy = false; b.disabled = false; b.textContent = 'Carregar mais'; }
+  }
+  const html = listHTML(homeAll.slice(homeShown, homeShown + PAGINA), { extra: homeExtra });
   homeShown += PAGINA;
   $('homeList').insertAdjacentHTML('beforeend', html);
-  $('homeMore').hidden = homeShown >= homeAll.length;
+  $('homeMore').hidden = homeShown >= homeAll.length && olderEnd;
+  if(!html && olderEnd) toast('Você chegou ao fim dos vídeos dos seus canais');
 });
 // limpa dados das sugestões de canais não inscritos, que saíram
 ['disc', 'featCh', 'noRec', 'discOn'].forEach(k => LS.del(k));
