@@ -31,6 +31,16 @@
   header h1{font-size:20px;margin:0;font-weight:700;text-align:center}
   .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:10px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--acc);color:#fff;font-size:14px;font-weight:600}
   .hbtn[hidden]{display:none}
+  header h1{max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hback{position:absolute;left:calc(var(--sl) + 10px);bottom:9px;width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center}
+  .hback[hidden]{display:none}
+  .hback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  [data-ch]{cursor:pointer}
+  .chhead{display:flex;align-items:center;gap:14px;margin:4px 2px 18px}
+  .chhead img{width:64px;height:64px;border-radius:32px;background:var(--card);object-fit:cover;flex:none}
+  .chhead .nm{font-size:19px;font-weight:700}
+  .more{display:block;margin:20px auto 0;height:40px;padding:0 18px;border-radius:20px;background:var(--card);font-weight:600;font-size:14px}
+  .more[hidden]{display:none}
   .subrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
   .subrow img,.subrow .av{width:44px;height:44px;border-radius:22px;flex:none;background:var(--card);object-fit:cover}
   .subrow .nm{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -132,6 +142,7 @@ const NOME_PLAYLIST      = 'Assistir depois';
 </script>
 
 <header>
+  <button class="hback" id="hBack" aria-label="Voltar" hidden><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
   <h1 id="title">Início</h1>
   <button class="hbtn" id="hAction"></button>
 </header>
@@ -164,6 +175,12 @@ const NOME_PLAYLIST      = 'Assistir depois';
     <button class="logout" id="logoutBtn" hidden>Sair da conta Google</button>
   </section>
 
+  <section class="view" id="v-channel">
+    <div class="chhead"><img id="cAv" alt=""><div><div class="nm" id="cName"></div><div class="sub" id="cInfo"></div></div></div>
+    <div class="list" id="cList"></div>
+    <button class="more" id="cMore" hidden>Carregar mais</button>
+  </section>
+
   <section class="view" id="v-history">
     <div class="row" id="histRow" style="display:none"><span id="histCount"></span><button id="clearHist">Apagar tudo</button></div>
     <div class="list" id="histList"></div>
@@ -192,7 +209,7 @@ const NOME_PLAYLIST      = 'Assistir depois';
   <button class="mini-btn mini-only" id="mClose" aria-label="Fechar">✕</button>
   <div class="pinfo">
     <h2 id="pTitle"></h2>
-    <div class="chan"><img id="pAv" alt="" hidden><div class="sub" id="pChannel"></div></div>
+    <div class="chan" id="pChan"><img id="pAv" alt="" hidden><div class="sub" id="pChannel"></div></div>
     <div class="pbtns"><button class="save" id="pSave"></button></div>
     <div id="recList"></div>
   </div>
@@ -364,7 +381,8 @@ async function details(ids){
 
 /* ---------- renderização ---------- */
 function cardHTML(v, extra = ''){
-  const sub = [esc(v.channel), v.published ? ago(v.published) : '', extra].filter(Boolean).join(' · ');
+  const ch = v.channelId ? `<span data-ch="${esc(v.channelId)}">${esc(v.channel)}</span>` : esc(v.channel);
+  const sub = [ch, v.published ? ago(v.published) : '', extra].filter(Boolean).join(' · ');
   const badge = v.live === 'live' ? 'AO VIVO' : v.live === 'upcoming' ? 'EM BREVE' : fmtDur(v.sec);
   return `<div class="card" data-id="${esc(v.id)}">
     <button class="thumb" data-play="${esc(v.id)}" aria-label="Assistir">
@@ -459,7 +477,7 @@ function renderSubs(){
   $('subHint').textContent = `${data.items.length} canais · ${on} aparecem no Início. Use a chave para mostrar ou esconder um canal do Início.`;
   el.innerHTML = list.length ? list.map(x => `<div class="subrow">
       ${x.thumb ? `<img loading="lazy" src="${esc(x.thumb)}" alt="">` : '<span class="av"></span>'}
-      <div class="nm">${esc(x.title)}<small>${hidden.has(x.cid) ? 'Fora do Início' : 'No Início'}</small></div>
+      <div class="nm" data-ch="${esc(x.cid)}">${esc(x.title)}<small>${hidden.has(x.cid) ? 'Fora do Início' : 'No Início'}</small></div>
       <button class="sw${hidden.has(x.cid) ? '' : ' on'}" data-feed="${esc(x.cid)}" aria-label="Mostrar no Início"></button>
       <button class="unsub" data-unsub="${esc(x.cid)}">Cancelar</button>
     </div>`).join('') : '<div class="msg">Nenhum canal encontrado.</div>';
@@ -498,6 +516,72 @@ $('subQ').addEventListener('input', renderSubs);
 $('subList').addEventListener('click', e => {
   const f = e.target.closest('[data-feed]'); if(f){ toggleFeed(f.dataset.feed); return; }
   const u = e.target.closest('[data-unsub]'); if(u) unsubscribe(u.dataset.unsub, u);
+});
+
+/* ---------- Página do canal: todos os vídeos (50 por vez, ~2 unidades de cota) ---------- */
+let chan = null, chanBusy = false, chanPrev = 'home';
+function fmtNum(n){
+  n = +n || 0;
+  if(n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' mi';
+  if(n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace('.', ',') + ' mil';
+  return String(n);
+}
+function openChannel(cid, name){
+  if(!cid) return;
+  if(pOn() && !pMini()) minimize(); // o vídeo continua no mini player
+  if(current !== 'channel') chanPrev = current;
+  if(chan && chan.cid === cid && chan.items.length){ show('channel'); return; } // mesmo canal: reaproveita a lista
+  chan = { cid, name: (name || '').trim(), token: null, done: false, items: [] };
+  const sub = (LS.get('subs', { items: [] }).items.find(x => x.cid === cid) || {});
+  if(!chan.name) chan.name = sub.title || 'Canal';
+  $('cName').textContent = chan.name; $('cInfo').textContent = sub.cid ? 'Inscrito' : '';
+  const av = chAv[cid] || sub.thumb; $('cAv').hidden = !av; if(av) $('cAv').src = av;
+  $('cList').innerHTML = '<div class="msg">Carregando…</div>'; $('cMore').hidden = true;
+  show('channel');
+  loadChannelInfo(chan);
+  loadChannelPage();
+}
+async function loadChannelInfo(c){
+  if(!configOk()) return;
+  try{
+    const j = await yt('channels', { part:'snippet,statistics', id: c.cid }, { auth: !!hasToken() });
+    const it = j.items?.[0]; if(!it || chan !== c) return;
+    c.name = it.snippet.title; $('cName').textContent = c.name; if(current === 'channel') $('title').textContent = c.name;
+    const av = chThumb(it.snippet.thumbnails); if(av){ chAv[c.cid] = av; LS.set('chAv', chAv); $('cAv').src = av; $('cAv').hidden = false; }
+    const st = it.statistics || {}, inscrito = (LS.get('subs', { items: [] }).items.some(x => x.cid === c.cid));
+    $('cInfo').textContent = [st.hiddenSubscriberCount ? '' : fmtNum(st.subscriberCount) + ' inscritos', fmtNum(st.videoCount) + ' vídeos', inscrito ? 'Inscrito' : ''].filter(Boolean).join(' · ');
+  }catch{}
+}
+async function loadChannelPage(){
+  const c = chan; if(!c || c.done || chanBusy) return;
+  if(!configOk()){ $('cList').innerHTML = '<div class="msg">Configure a chave de API no topo do arquivo.</div>'; return; }
+  chanBusy = true; $('cMore').textContent = 'Carregando…';
+  try{
+    const j = await yt('playlistItems', { part:'contentDetails', playlistId: 'UU' + c.cid.slice(2), maxResults: 50, pageToken: c.token || undefined }, { auth: !!hasToken() });
+    const vids = await details((j.items || []).map(i => i.contentDetails.videoId));
+    if(chan !== c) return;
+    c.token = j.nextPageToken || null; c.done = !c.token;
+    const first = !c.items.length;
+    c.items.push(...vids);
+    if(first) $('cList').innerHTML = '';
+    if(vids.length) $('cList').insertAdjacentHTML('beforeend', listHTML(vids));
+    if(!c.items.length && c.done) $('cList').innerHTML = '<div class="msg">Nenhum vídeo (sem contar Shorts).</div>';
+    else if(!vids.length && !c.done){ chanBusy = false; return loadChannelPage(); } // página só de Shorts: pega a próxima
+  }catch(e){
+    if(chan === c && !c.items.length) $('cList').innerHTML = `<div class="msg">${esc(e.message)}</div>`;
+    else toast(e.message);
+  }finally{
+    chanBusy = false;
+    if(chan === c){ $('cMore').hidden = c.done; $('cMore').textContent = 'Carregar mais'; }
+  }
+}
+$('cMore').addEventListener('click', loadChannelPage);
+// carrega mais sozinho ao chegar perto do fim da lista
+if('IntersectionObserver' in window) new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'channel') loadChannelPage(); }, { rootMargin: '600px' }).observe($('cMore'));
+$('hBack').addEventListener('click', () => show(chanPrev || 'home'));
+$('pChan').addEventListener('click', () => {
+  const cid = playing?.channelId || detCache.get(playing?.id)?.channelId;
+  if(cid) openChannel(cid, playing.channel);
 });
 
 /* ---------- Busca (só ao confirmar) ---------- */
@@ -772,7 +856,8 @@ function show(v){
   current = v;
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  $('title').textContent = TITLES[v];
+  $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : TITLES[v];
+  $('hBack').hidden = v !== 'channel';
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
@@ -819,6 +904,8 @@ document.addEventListener('click', async e => {
     }
     return;
   }
+  const ch = t.closest('[data-ch]');
+  if(ch){ openChannel(ch.dataset.ch, ch.dataset.name || ch.firstChild?.textContent || ''); return; }
   const p = t.closest('[data-play]');
   if(p) openPlayer(p.dataset.play);
 });
