@@ -25,9 +25,11 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
   html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-  body{min-height:100vh;overscroll-behavior-y:none}
+  body{min-height:100vh}
+  @media (display-mode: standalone){ body{overscroll-behavior-y:none} }
+  html.attop body{overscroll-behavior-y:none}
   button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-  header{position:sticky;top:0;z-index:5;background:var(--bg);-webkit-transform:translateZ(0);transform:translateZ(0);
+  header{position:sticky;top:0;z-index:5;background:var(--bg);
     padding:calc(var(--st) + 10px) calc(var(--sr) + 16px) 10px calc(var(--sl) + 16px);display:flex;align-items:center;justify-content:center;min-height:calc(var(--st) + 57px);border-bottom:1px solid var(--line)}
   header h1{font-size:20px;margin:0;font-weight:700;text-align:center}
   .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:14px;height:30px;padding:0 11px 0 9px;border-radius:15px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
@@ -92,7 +94,7 @@
   form.s input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 16px;font-size:16px;outline:none}
     .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
   .row{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px;color:var(--mut);font-size:13px}
-  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg);-webkit-transform:translateZ(0);transform:translateZ(0);
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg);
     border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
   nav button{flex:1;height:var(--tab);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--mut)}
   nav button.on{color:var(--tx);font-weight:600}
@@ -1144,7 +1146,9 @@ document.addEventListener('click', e => {
   // só conta se a tela já estava parada no topo, o dedo desceu bem reto e passou de 150 px
   const LIMITE = 150;
   let y0 = null, x0 = 0, pull = 0, lastScroll = 0, ok = false;
-  window.addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
+  const markTop = () => { const t = window.scrollY <= 0; if(document.documentElement.classList.contains('attop') !== t) document.documentElement.classList.toggle('attop', t); };
+  window.addEventListener('scroll', () => { lastScroll = Date.now(); markTop(); }, { passive: true });
+  markTop();
   document.addEventListener('touchstart', e => {
     ok = false; pull = 0;
     const atTop = window.scrollY <= 0 && Date.now() - lastScroll > 400;
