@@ -84,6 +84,18 @@
   nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #player{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;overflow-y:auto}
   #player.on{display:flex}
+  #player{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease;will-change:transform}
+  #player.enter{transform:translateY(100%);opacity:.4;transition:none}
+  #player.leave{transform:translateY(100%);opacity:0}
+  .view.on{animation:vIn .22s ease}
+  #v-channel.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
+  @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes vSide{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+  button{transition:opacity .15s,transform .15s,background .15s}
+  button:active{opacity:.65}
+  .thumb{transition:transform .18s ease}
+  .thumb:active{transform:scale(.98)}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
   #player .top{padding:calc(var(--st) + 6px) calc(var(--sr) + 8px) 6px calc(var(--sl) + 8px);display:flex;justify-content:space-between;align-items:center}
   #player .top button{width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.08);color:var(--tx);display:flex;align-items:center;justify-content:center}
   #player .top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -122,8 +134,8 @@
   .prem{margin:28px 0 0;padding:14px;border-radius:14px;background:var(--card);font-size:13px;color:var(--mut)}
   .prem b{color:var(--tx);font-size:15px;display:block;margin-bottom:4px}
   .prem button{margin-top:10px;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font-weight:600}
-  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
-  #toast.on{opacity:1}
+  #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1);max-width:90vw;text-align:center}
+  #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
 <body>
@@ -138,7 +150,6 @@ const CLIENT_ID = '489067016964-av7a3g9fkcj422s1e9gjfr48ulvafesa.apps.googleuser
 const VIDEOS_POR_CANAL   = 8;    // quantos uploads recentes buscar por canal
 const MAX_FEED           = 150;  // máximo de vídeos no Início
 const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
-const NOME_PLAYLIST      = 'Assistir depois';
 </script>
 
 <header>
@@ -161,10 +172,6 @@ const NOME_PLAYLIST      = 'Assistir depois';
     </form>
     <p class="hint">Cada busca gasta 100 unidades da cota diária (10.000).</p>
     <div class="list" id="searchList"></div>
-  </section>
-
-  <section class="view" id="v-saved">
-    <div class="list" id="savedList"></div>
   </section>
 
   <section class="view" id="v-subs">
@@ -190,7 +197,6 @@ const NOME_PLAYLIST      = 'Assistir depois';
 <nav>
   <button data-v="home" class="on"><i><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></i>Início</button>
   <button data-v="search"><i><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></i>Buscar</button>
-  <button data-v="saved"><i><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></i>Salvos</button>
   <button data-v="subs"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></i>Inscrições</button>
   <button data-v="history"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>Histórico</button>
 </nav>
@@ -210,7 +216,6 @@ const NOME_PLAYLIST      = 'Assistir depois';
   <div class="pinfo">
     <h2 id="pTitle"></h2>
     <div class="chan" id="pChan"><img id="pAv" alt="" hidden><div class="sub" id="pChannel"></div></div>
-    <div class="pbtns"><button class="save" id="pSave"></button></div>
     <div id="recList"></div>
   </div>
 </div>
@@ -313,14 +318,12 @@ function login(){
 function logout(){
   if(token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token.v, ()=>{});
   token = null; LS.del('tok'); LS.del('jaEntrou'); LS.del('feed'); LS.del('plId'); LS.del('subs');
-  saved = null; render(); toast('Você saiu.');
+  render(); toast('Você saiu.');
 }
 function onLogin(){
   LS.set('jaEntrou', true);
   updateHeader();
   if(current==='home') loadHome(true);
-  if(current==='saved') loadSaved();
-  else loadSaved(true);
   if(current==='subs') loadSubs(true);
 }
 
@@ -602,74 +605,6 @@ async function doSearch(q){
   }
 }
 
-/* ---------- Salvos (playlist privada "Assistir depois") ---------- */
-let saved = null; // Map videoId -> playlistItemId
-let savedVids = [];
-async function playlistId(){
-  let id = LS.get('plId', null);
-  if(id) return id;
-  let pageToken;
-  do{
-    const j = await yt('playlists', { part:'snippet', mine:'true', maxResults:50, pageToken });
-    const f = (j.items||[]).find(p => p.snippet.title === NOME_PLAYLIST);
-    if(f){ id = f.id; break; }
-    pageToken = j.nextPageToken;
-  }while(pageToken);
-  if(!id){
-    const j = await yt('playlists', { part:'snippet,status' }, { method:'POST', body:{
-      snippet:{ title: NOME_PLAYLIST, description:'Criada pelo app Vídeos' }, status:{ privacyStatus:'private' } } });
-    id = j.id; toast(`Playlist “${NOME_PLAYLIST}” criada.`);
-  }
-  LS.set('plId', id);
-  return id;
-}
-async function loadSaved(silent){
-  const el = $('savedList');
-  if(!configOk()){ if(!silent) el.innerHTML = '<div class="msg">Configure o Client ID no topo do arquivo.</div>'; return; }
-  if(!hasToken()){ if(!silent) el.innerHTML = loginMsg('Entre para ver seus vídeos salvos.'); return; }
-  if(!silent && !saved) el.innerHTML = '<div class="msg">Carregando…</div>';
-  try{
-    let pid = await playlistId();
-    const items = []; let pageToken;
-    try{
-      do{
-        const j = await yt('playlistItems', { part:'contentDetails', playlistId: pid, maxResults:50, pageToken });
-        items.push(...(j.items||[]));
-        pageToken = j.nextPageToken;
-      }while(pageToken);
-    }catch(e){
-      if(e.status === 404){ LS.del('plId'); pid = await playlistId(); } else throw e; // playlist apagada
-    }
-    saved = new Map(items.map(i => [i.contentDetails.videoId, i.id]));
-    const vids = await details([...saved.keys()]);
-    savedVids = vids.reverse(); // mais recentes primeiro
-    if(!silent || current==='saved') renderSaved();
-  }catch(e){
-    if(!silent) el.innerHTML = e.auth ? loginMsg('Sessão expirada.') : `<div class="msg">${esc(e.message)}</div>`;
-  }
-}
-function renderSaved(){
-  renderList($('savedList'), savedVids, { empty:'Nenhum vídeo salvo.', remove:true });
-}
-async function toggleSave(v){
-  if(!hasToken()){ toast('Entre com Google para salvar.'); return false; }
-  try{
-    if(!saved) await loadSaved(true);
-    const pid = await playlistId();
-    if(saved.has(v.id)){
-      await yt('playlistItems', { id: saved.get(v.id) }, { method:'DELETE' });
-      saved.delete(v.id); savedVids = savedVids.filter(x => x.id !== v.id);
-      toast('Removido de Salvos');
-    }else{
-      const j = await yt('playlistItems', { part:'snippet' }, { method:'POST', body:{ snippet:{ playlistId: pid, resourceId:{ kind:'youtube#video', videoId: v.id } } } });
-      saved.set(v.id, j.id); savedVids.unshift(v);
-      toast('Salvo para depois');
-    }
-    if(current==='saved') renderSaved();
-    return true;
-  }catch(e){ toast(e.auth ? 'Sessão expirada. Entre de novo.' : e.message); return false; }
-}
-
 /* ---------- Histórico (localStorage) ---------- */
 const getHist = () => LS.get('hist', []);
 function addHist(v){
@@ -688,7 +623,7 @@ function renderHist(){
 let playing = null;
 function findVid(id){
   return detCache.get(id) || getHist().find(x=>x.id===id) || (LS.get('feed',{items:[]}).items||[]).find(x=>x.id===id)
-      || savedVids.find(x=>x.id===id) || (lastSearch?.items||[]).find(x=>x.id===id);
+      || (lastSearch?.items||[]).find(x=>x.id===id);
 }
 /* Player: YouTube IFrame API com os controles normais do YouTube */
 const ICON = {
@@ -754,14 +689,29 @@ function setMini(){
   document.body.style.overflow = '';
   updIcons();
 }
+/* animações: o player sobe ao abrir, desce ao minimizar/fechar e o mini player sobe no lugar */
+const ANIM = 260;
+let animT = null;
+function slideIn(){
+  const pl = $('player');
+  pl.classList.remove('leave'); pl.classList.add('enter');
+  void pl.offsetWidth; // aplica a posição inicial antes de animar
+  requestAnimationFrame(() => pl.classList.remove('enter'));
+}
+function animMini(){
+  const pl = $('player'); clearTimeout(animT);
+  pl.classList.add('leave');
+  animT = setTimeout(() => { if(!pOn()) return; setMini(); slideIn(); }, ANIM);
+}
 function minimize(){
   if(!pOn() || pMini()) return;
-  if(history.state?.p) history.back(); // o popstate chama setMini
-  else setMini();
+  if(history.state?.p) history.back(); // o popstate chama animMini
+  else animMini();
 }
 function expand(){
   if(!pMini()) return;
-  setFull();
+  clearTimeout(animT);
+  setFull(); slideIn();
   history.pushState({ p: 1 }, '');
 }
 
@@ -771,11 +721,12 @@ function openPlayer(id){
   startVideo(id);
   $('pTitle').textContent = v.title || ''; $('mTitle').textContent = v.title || '';
   $('pChannel').textContent = v.channel || ''; $('mChannel').textContent = v.channel || '';
-  updateSaveBtn();
   $('pAv').hidden = true; if(v.channelId) setAvatar(v.channelId, v.id);
   const wasFull = pOn() && !pMini();
+  clearTimeout(animT);
   $('player').classList.add('on');
   setFull();
+  if(!wasFull) slideIn();
   $('player').scrollTop = 0;
   if(!wasFull) history.pushState({ p: 1 }, '');
   addHist(v);
@@ -783,6 +734,13 @@ function openPlayer(id){
 }
 function closePlayer(){
   if(!pOn()) return;
+  const pl = $('player'); clearTimeout(animT);
+  pl.classList.add('leave');
+  if(history.state?.p && !pMini()){ closing = true; history.back(); }
+  animT = setTimeout(finishClose, ANIM);
+}
+function finishClose(){
+  $('player').classList.remove('leave');
   if(ytp){ try{ ytp.destroy(); }catch{} ytp = null; }
   if(!$('yt')) $('frame').insertAdjacentHTML('afterbegin', '<div id="yt"></div>');
   $('player').classList.remove('on', 'mini', 'fs');
@@ -791,7 +749,6 @@ function closePlayer(){
   $('recList').innerHTML = '';
   playing = null;
   if(current==='history') renderHist();
-  if(history.state?.p){ closing = true; history.back(); }
 }
 
 /* Foto do canal ao lado do nome (inscrições salvas no aparelho ou 1 unidade de cota) */
@@ -838,20 +795,14 @@ async function loadRecs(v){
   if(b.length) html += `<h3 class="rh">Do seu Início</h3><div class="list">${listHTML(b)}</div>`;
   el.innerHTML = html || '<div class="msg">Sem recomendações por enquanto.</div>';
 }
-function updateSaveBtn(){
-  const on = !!(playing && saved?.has(playing.id));
-  const b = $('pSave');
-  b.classList.toggle('on', on);
-  b.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>' + (on ? 'Salvo' : 'Salvar');
-}
 window.addEventListener('popstate', () => {
   if(closing){ closing = false; return; }
-  if(pOn() && !pMini()) setMini(); // voltar = minimizar
+  if(pOn() && !pMini()) animMini(); // voltar = minimizar
 });
 
 /* ---------- navegação ---------- */
 let current = 'home';
-const TITLES = { home:'Início', search:'Buscar', saved:'Salvos', subs:'Inscrições', history:'Histórico' };
+const TITLES = { home:'Início', search:'Buscar', subs:'Inscrições', history:'Histórico' };
 function show(v){
   current = v;
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
@@ -861,7 +812,6 @@ function show(v){
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
-  if(v === 'saved'){ if(saved) renderSaved(); loadSaved(); }
   if(v === 'history') renderHist();
   if(v === 'subs') loadSubs(false);
   if(v === 'search' && !$('searchList').innerHTML && lastSearch){ $('q').value = lastSearch.q; renderList($('searchList'), lastSearch.items, { empty:'Nenhum resultado.' }); }
@@ -896,12 +846,7 @@ document.addEventListener('click', async e => {
   const rm = t.closest('[data-rm]');
   if(rm){
     const key = rm.dataset.rm;
-    if(current === 'history'){
-      LS.set('hist', getHist().filter(x => 'h' + x.ts !== key)); renderHist();
-    }else if(current === 'saved'){
-      const v = savedVids.find(x => x.id === key);
-      if(v){ rm.disabled = true; await toggleSave(v); rm.disabled = false; }
-    }
+    if(current === 'history'){ LS.set('hist', getHist().filter(x => 'h' + x.ts !== key)); renderHist(); }
     return;
   }
   const ch = t.closest('[data-ch]');
@@ -916,13 +861,6 @@ $('minP').addEventListener('click', minimize);
 $('mPlay').addEventListener('click', togglePlay);
 $('mTitle').parentElement.addEventListener('click', expand);
 $('shield').addEventListener('click', () => { if(pMini()) expand(); });
-$('pSave').addEventListener('click', async () => {
-  if(!playing) return;
-  const b = $('pSave'); b.disabled = true;
-  await toggleSave(playing);
-  b.disabled = false; updateSaveBtn();
-});
-
 /* login vencido: o próximo toque em qualquer lugar renova sozinho (o Safari exige um toque para abrir o Google) */
 let lastAuto = 0;
 document.addEventListener('click', e => {
@@ -965,7 +903,6 @@ document.addEventListener('click', e => {
 /* ---------- início ---------- */
 render();
 const waitGIS = setInterval(() => { if(initGIS()) clearInterval(waitGIS); }, 300);
-if(hasToken()) loadSaved(true);
 </script>
 </body>
 </html>
