@@ -656,7 +656,9 @@ function startVideo(id){
       onStateChange: e => {
         // até o vídeo tocar pela 1ª vez, o toque vai direto pro YouTube (caso o iPhone bloqueie o autoplay)
         if(e.data === 1){ $('frame').classList.add('armed'); hideSoon(); if(!ccDone){ ccDone = true; applyCC(); setTimeout(applyCC, 1500); } }
-        if(e.data === 0 || e.data === 2) showCtl(true);
+        if(e.data === 1 || e.data === 3) clearTimeout(playChk);
+        if(e.data === 2 && !pausedByApp){ disarm(); } // pausado pelo sistema: deixa o toque ir pro YouTube
+        else if(e.data === 0 || e.data === 2) showCtl(true);
         updIcons();
       }
     }
@@ -674,7 +676,30 @@ function updIcons(){
   const ic = isPlaying() ? ICON.pause : ICON.play;
   $('cPlay').innerHTML = ic; $('mPlay').innerHTML = ic;
 }
-function togglePlay(){ if(!ytp) return; try{ isPlaying() ? ytp.pauseVideo() : ytp.playVideo(); }catch{} }
+/* O iPhone às vezes só deixa o vídeo voltar a tocar com um toque direto no player do YouTube
+   (ex.: depois de girar a tela ou de o sistema pausar). Se o play do app não pegar,
+   os controles do app saem da frente e o próximo toque vai direto pro YouTube. */
+let pausedByApp = false, playChk = null;
+function disarm(msg){
+  $('frame').classList.remove('armed', 'show');
+  if(msg && pMini()) expand(); // só quando o play falhou (no mini player o toque no vídeo abre o player)
+  if(msg) toast(msg);
+}
+function tryPlay(){
+  if(!ytp) return;
+  pausedByApp = false;
+  try{ ytp.playVideo(); }catch{}
+  clearTimeout(playChk);
+  playChk = setTimeout(() => {
+    let st = -1; try{ st = ytp.getPlayerState(); }catch{}
+    if(st !== 1 && st !== 3) disarm('Toque no vídeo para dar play');
+  }, 1500);
+}
+function togglePlay(){
+  if(!ytp) return;
+  if(isPlaying()){ pausedByApp = true; try{ ytp.pauseVideo(); }catch{} }
+  else tryPlay();
+}
 function showCtl(stay){
   $('frame').classList.add('show'); updTime(); updIcons();
   clearTimeout(hideT); if(!stay) hideSoon();
