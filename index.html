@@ -6,7 +6,7 @@
 <title>Player</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><!-- barra de status com a cor do tema (theme-color): branca com texto preto no claro, escura com texto branco no escuro -->
 <meta name="apple-mobile-web-app-title" content="Player">
 <meta name="theme-color" content="#0f0f0f" id="themeColor">
 <meta name="color-scheme" content="dark" id="colorScheme">
@@ -46,7 +46,6 @@
   [data-theme=light] .acct{box-shadow:0 12px 32px rgba(0,0,0,.18)!important}
   [data-theme=light] .hbtn.ok{color:#17924f!important}
   /* no app da tela de início a hora e a bateria do iPhone ficam brancas: uma faixa escura atrás delas */
-  @media (display-mode: standalone){ [data-theme=light] body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--st);background:#000;z-index:40;pointer-events:none} }
   .hset{position:absolute;left:calc(var(--sl) + 12px);bottom:9px}
   .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card)}
   .seg button{flex:1;height:38px;border-radius:10px;font-size:14px;font-weight:600;color:var(--mut)}
