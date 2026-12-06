@@ -31,7 +31,8 @@
   header h1{font-size:20px;margin:0;font-weight:700;text-align:center}
   .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:10px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--acc);color:#fff;font-size:14px;font-weight:600}
   .hbtn[hidden]{display:none}
-  header h1{max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header h1{max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s}
+  header.notitle h1{opacity:0}
   .hback{position:absolute;left:calc(var(--sl) + 10px);bottom:9px;width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center}
   .hback[hidden]{display:none}
   .hback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -123,7 +124,7 @@
   .pinfo{padding:14px calc(var(--sr) + 16px) calc(var(--sb) + 20px) calc(var(--sl) + 16px)}
   .pinfo h2{font-size:18px;margin:0 0 6px;font-weight:700}
   .pinfo .sub{font-size:14px}
-  .chan{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .chan{display:inline-flex;align-items:center;gap:10px;margin-top:10px;max-width:100%;cursor:pointer}
   .chan img{width:36px;height:36px;border-radius:18px;background:var(--card);object-fit:cover;flex:none}
   .chan img[hidden]{display:none}
   .chan .sub{margin:0;color:var(--tx);font-weight:600}
@@ -383,8 +384,8 @@ async function details(ids){
 }
 
 /* ---------- renderização ---------- */
-function cardHTML(v, extra = ''){
-  const ch = v.channelId ? `<span data-ch="${esc(v.channelId)}">${esc(v.channel)}</span>` : esc(v.channel);
+function cardHTML(v, extra = '', noCh = false){
+  const ch = noCh ? '' : v.channelId ? `<span data-ch="${esc(v.channelId)}">${esc(v.channel)}</span>` : esc(v.channel);
   const sub = [ch, v.published ? ago(v.published) : '', extra].filter(Boolean).join(' · ');
   const badge = v.live === 'live' ? 'AO VIVO' : v.live === 'upcoming' ? 'EM BREVE' : fmtDur(v.sec);
   return `<div class="card" data-id="${esc(v.id)}">
@@ -395,7 +396,7 @@ function cardHTML(v, extra = ''){
     <div class="meta"><div class="txt" data-play="${esc(v.id)}"><div class="ttl">${esc(v.title)}</div><div class="sub">${sub}</div></div>`;
 }
 function listHTML(vids, opts = {}){
-  return vids.map(v => cardHTML(v, opts.extra?.(v)) +
+  return vids.map(v => cardHTML(v, opts.extra?.(v), opts.noCh) +
     (opts.remove ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : '') +
     `</div></div>`).join('');
 }
@@ -567,7 +568,7 @@ async function loadChannelPage(){
     const first = !c.items.length;
     c.items.push(...vids);
     if(first) $('cList').innerHTML = '';
-    if(vids.length) $('cList').insertAdjacentHTML('beforeend', listHTML(vids));
+    if(vids.length) $('cList').insertAdjacentHTML('beforeend', listHTML(vids, { noCh: true }));
     if(!c.items.length && c.done) $('cList').innerHTML = '<div class="msg">Nenhum vídeo (sem contar Shorts).</div>';
     else if(!vids.length && !c.done){ chanBusy = false; return loadChannelPage(); } // página só de Shorts: pega a próxima
   }catch(e){
@@ -579,6 +580,12 @@ async function loadChannelPage(){
   }
 }
 $('cMore').addEventListener('click', loadChannelPage);
+// na página do canal, o nome só aparece no topo depois que o nome grande sai da tela
+window.addEventListener('scroll', () => {
+  if(current !== 'channel') return;
+  const h = document.querySelector('.chhead'), hd = document.querySelector('header');
+  hd.classList.toggle('notitle', h.getBoundingClientRect().bottom > hd.offsetHeight + 10);
+}, { passive: true });
 // carrega mais sozinho ao chegar perto do fim da lista
 if('IntersectionObserver' in window) new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && current === 'channel') loadChannelPage(); }, { rootMargin: '600px' }).observe($('cMore'));
 $('hBack').addEventListener('click', () => show(chanPrev || 'home'));
@@ -791,7 +798,7 @@ async function loadRecs(v){
   for(let i = feed.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [feed[i], feed[k]] = [feed[k], feed[i]]; }
   const b = fresh(feed).slice(0, 12);
   let html = '';
-  if(a.length) html += `<h3 class="rh">Mais de ${esc(v.channel || 'este canal')}</h3><div class="list">${listHTML(a)}</div>`;
+  if(a.length) html += `<h3 class="rh">Mais deste canal</h3><div class="list">${listHTML(a, { noCh: true })}</div>`;
   if(b.length) html += `<h3 class="rh">Do seu Início</h3><div class="list">${listHTML(b)}</div>`;
   el.innerHTML = html || '<div class="msg">Sem recomendações por enquanto.</div>';
 }
@@ -809,6 +816,7 @@ function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('title').textContent = v === 'channel' ? (chan?.name || 'Canal') : TITLES[v];
   $('hBack').hidden = v !== 'channel';
+  document.querySelector('header').classList.toggle('notitle', v === 'channel'); // o nome já aparece grande logo abaixo
   updateHeader();
   window.scrollTo(0, 0);
   if(v === 'home') loadHome(false);
