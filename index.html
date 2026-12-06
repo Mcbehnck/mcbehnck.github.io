@@ -109,6 +109,16 @@
   #player.mini .mini-only{transition:opacity .2s ease}
   #player.mini.fadein{background-color:transparent;border-top-color:transparent}
   #player.mini.fadein .mini-only{opacity:0}
+  /* durante o encolhimento a barra do mini player já aparece no lugar dela, junto com o vídeo */
+  .mini-bg{display:none}
+  #player.shrink .mini-bg{display:block;position:absolute;left:0;right:0;top:var(--mt,0);height:64px;background:#212121;border-top:1px solid var(--line);z-index:1}
+  #player.shrink .frame{z-index:3}
+  #player.shrink .mini-only{display:flex;position:absolute;top:calc(var(--mt,0px) + 1px);height:64px;z-index:2}
+  #player.shrink .mini-info{left:114px;right:92px}
+  #player.shrink #mPlay{right:46px}
+  #player.shrink #mClose{right:0}
+  #player.shrink .mini-bg,#player.shrink .mini-only{animation:mIn .24s ease .05s both}
+  @keyframes mIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   .view.on{animation:vIn .22s ease}
   #v-channel.on,#v-playlist.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
   @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -252,6 +262,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
     <div id="yt"></div>
     <div class="shield" id="shield"></div>
   </div>
+  <div class="mini-bg"></div>
   <div class="mini-info mini-only"><div class="ttl" id="mTitle"></div><div class="sub" id="mChannel"></div></div>
   <button class="mini-btn mini-only" id="mPlay" aria-label="Tocar/pausar"></button>
   <button class="mini-btn mini-only" id="mClose" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -927,6 +938,8 @@ function animMini(){
   if(pl.classList.contains('shrink')) return;
   clearTimeout(animT);
   const a = f.getBoundingClientRect(), b = miniTarget();
+  pl.style.setProperty('--mt', (b.top - pl.getBoundingClientRect().top + pl.scrollTop) + 'px');
+  updIcons();
   f.style.transformOrigin = '0 0';
   f.style.transition = 'transform ' + FLY + 'ms cubic-bezier(.32,.72,0,1)';
   pl.classList.add('shrink');
@@ -935,10 +948,7 @@ function animMini(){
   });
   animT = setTimeout(() => {
     if(!pOn()) return;
-    endFly();
-    pl.classList.add('fadein'); setMini();
-    void pl.offsetWidth;
-    requestAnimationFrame(() => pl.classList.remove('fadein'));
+    endFly(); setMini(); // a barra já está visível, então a troca não pisca
   }, FLY);
 }
 function minimize(){
