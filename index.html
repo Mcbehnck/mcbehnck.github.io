@@ -17,7 +17,7 @@
 <script src="https://www.youtube.com/iframe_api" async></script>
 <style>
   :root{
-    --bg:#0f0f0f; --card:#1a1a1a; --line:#262626; --tx:#f1f1f1; --mut:#9a9a9a; --acc:#ff3b30;
+    --bg:#0f0f0f; --card:#1a1a1a; --line:#262626; --tx:#f1f1f1; --mut:#9a9a9a; --acc:#8f7bff; --soft:rgba(143,123,255,.16);
     --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
     --sl:env(safe-area-inset-left); --sr:env(safe-area-inset-right);
     --tab:56px;
@@ -29,7 +29,7 @@
   header{position:sticky;top:0;z-index:5;background:rgba(15,15,15,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
     padding:calc(var(--st) + 10px) calc(var(--sr) + 16px) 10px calc(var(--sl) + 16px);display:flex;align-items:center;justify-content:center;min-height:calc(var(--st) + 57px);border-bottom:1px solid var(--line)}
   header h1{font-size:20px;margin:0;font-weight:700;text-align:center}
-  .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:10px;min-height:36px;padding:0 12px;border-radius:18px;background:var(--card);font-size:14px}
+  .hbtn{position:absolute;right:calc(var(--sr) + 12px);bottom:10px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--acc);color:#fff;font-size:14px;font-weight:600}
   .hbtn[hidden]{display:none}
   .subrow{display:flex;align-items:center;gap:12px;padding:8px 2px}
   .subrow img,.subrow .av{width:44px;height:44px;border-radius:22px;flex:none;background:var(--card);object-fit:cover}
@@ -38,7 +38,7 @@
   .sw{position:relative;width:46px;height:28px;border-radius:14px;background:#3a3a3a;flex:none;transition:background .15s}
   .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:#fff;transition:left .15s}
   .sw.on{background:var(--acc)}.sw.on::after{left:21px}
-  .unsub{font-size:13px;color:var(--mut);min-height:36px;padding:0 6px;flex:none}
+  .unsub{font-size:13px;color:var(--mut);height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);flex:none}
   .subtools{display:flex;gap:8px;margin:0 0 12px}
   .subtools input{flex:1;min-width:0;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 14px;font-size:16px;outline:none}
   .logout{display:block;margin:28px auto 0;color:var(--mut);font-size:14px;min-height:40px}
@@ -53,32 +53,35 @@
   .meta .txt{flex:1;min-width:0}
   .ttl{font-size:15px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .sub{font-size:13px;color:var(--mut);margin-top:3px}
-  .x{width:40px;height:40px;border-radius:20px;color:var(--mut);font-size:20px;flex:none}
+  .x{width:40px;height:40px;border-radius:20px;color:var(--mut);flex:none;display:flex;align-items:center;justify-content:center}
+  .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
   .msg{color:var(--mut);text-align:center;padding:40px 16px;font-size:15px}
-  .msg button,.big{display:inline-block;margin-top:14px;padding:12px 22px;border-radius:24px;background:var(--tx);color:#000;font-weight:600}
+  .msg button,.big{display:inline-block;margin-top:14px;padding:12px 22px;border-radius:24px;background:var(--acc);color:#fff;font-weight:600}
   .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin:4px 0 14px;display:none}
   .bar.on{display:block}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
   form.s{display:flex;gap:8px;margin-bottom:6px}
   form.s input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 16px;font-size:16px;outline:none}
-  form.s button{height:44px;padding:0 18px;border-radius:22px;background:var(--tx);color:#000;font-weight:600}
+  form.s button{height:44px;padding:0 18px;border-radius:22px;background:var(--acc);color:#fff;font-weight:600}
   .hint{font-size:12px;color:var(--mut);margin:0 4px 14px}
   .row{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px;color:var(--mut);font-size:13px}
   .row button{color:var(--acc);font-size:14px;min-height:36px}
   nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(15,15,15,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
     border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
   nav button{flex:1;height:var(--tab);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--mut)}
-  nav button.on{color:var(--tx)}
-  nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  nav button.on{color:var(--tx);font-weight:600}
+  nav i{display:flex;align-items:center;justify-content:center;width:52px;height:28px;border-radius:14px;transition:background .15s}
+  nav button.on i{background:var(--soft);color:var(--acc)}
+  nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #player{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;overflow-y:auto}
   #player.on{display:flex}
   #player .top{padding:calc(var(--st) + 6px) calc(var(--sr) + 8px) 6px calc(var(--sl) + 8px);display:flex;justify-content:space-between;align-items:center}
-  #player .top button{height:40px;min-width:44px;padding:0 10px;font-size:16px;color:var(--mut);display:flex;align-items:center;gap:6px}
-  #player .top svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #player .top button{width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.08);color:var(--tx);display:flex;align-items:center;justify-content:center}
+  #player .top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;flex:none;overflow:hidden}
   .frame iframe{width:100%;height:100%;border:0;display:block}
   .shield{position:absolute;inset:0;z-index:2;pointer-events:none}
   #ptr{height:0;overflow:hidden;text-align:center;color:var(--mut);font-size:13px;transition:height .15s}
-  #ptr.on{height:34px;line-height:34px}#ptr.go{color:var(--tx);font-weight:600}
+  #ptr.on{height:34px;line-height:34px}#ptr.go{color:var(--acc);font-weight:600}
   #player.fs{overflow:hidden;background:#000}
   #player.fs .frame{position:fixed;left:0;top:0;width:var(--W,100vw);height:var(--H,100vh);aspect-ratio:auto;z-index:25}
   .mini-only{display:none}
@@ -98,12 +101,17 @@
   .pinfo{padding:14px calc(var(--sr) + 16px) calc(var(--sb) + 20px) calc(var(--sl) + 16px)}
   .pinfo h2{font-size:18px;margin:0 0 6px;font-weight:700}
   .pinfo .sub{font-size:14px}
-  .save{margin-top:16px;min-height:44px;padding:0 20px;border-radius:22px;background:var(--card);font-weight:600;display:inline-flex;align-items:center;gap:8px}
-  .save.on{background:var(--tx);color:#000}
+  .chan{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .chan img{width:36px;height:36px;border-radius:18px;background:var(--card);object-fit:cover;flex:none}
+  .chan img[hidden]{display:none}
+  .chan .sub{margin:0;color:var(--tx);font-weight:600}
+  .save{margin-top:16px;height:40px;padding:0 16px 0 12px;border-radius:20px;background:var(--card);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+  .save.on{background:var(--acc);color:#fff}
+  .save.on .ic{fill:currentColor}
   .pbtns{display:flex;gap:8px;flex-wrap:wrap}
   .prem{margin:28px 0 0;padding:14px;border-radius:14px;background:var(--card);font-size:13px;color:var(--mut)}
   .prem b{color:var(--tx);font-size:15px;display:block;margin-bottom:4px}
-  .prem button{margin-top:10px;min-height:40px;padding:0 16px;border-radius:20px;background:var(--tx);color:#000;font-weight:600}
+  .prem button{margin-top:10px;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font-weight:600}
   #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
   #toast.on{opacity:1}
 </style>
@@ -163,17 +171,17 @@ const NOME_PLAYLIST      = 'Assistir depois';
 </main>
 
 <nav>
-  <button data-v="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
-  <button data-v="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Buscar</button>
-  <button data-v="saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Salvos</button>
-  <button data-v="subs"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>Inscrições</button>
-  <button data-v="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</button>
+  <button data-v="home" class="on"><i><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></i>Início</button>
+  <button data-v="search"><i><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></i>Buscar</button>
+  <button data-v="saved"><i><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></i>Salvos</button>
+  <button data-v="subs"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></i>Inscrições</button>
+  <button data-v="history"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>Histórico</button>
 </nav>
 
 <div id="player">
   <div class="top">
     <button id="minP" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-    <button id="closeP" aria-label="Fechar">✕</button>
+    <button id="closeP" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="frame" id="frame">
     <div id="yt"></div>
@@ -184,8 +192,8 @@ const NOME_PLAYLIST      = 'Assistir depois';
   <button class="mini-btn mini-only" id="mClose" aria-label="Fechar">✕</button>
   <div class="pinfo">
     <h2 id="pTitle"></h2>
-    <div class="sub" id="pChannel"></div>
-    <div class="pbtns"><button class="save" id="pSave"></button><button class="save" id="pApp">Abrir no app do YouTube</button></div>
+    <div class="chan"><img id="pAv" alt="" hidden><div class="sub" id="pChannel"></div></div>
+    <div class="pbtns"><button class="save" id="pSave"></button></div>
     <div id="recList"></div>
   </div>
 </div>
@@ -244,7 +252,10 @@ function ago(d){
 function fmtDateTime(ts){
   return new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 }
-const bestThumb = t => (t && (t.medium || t.high || t.default || {}).url) || '';
+// vídeos: a maior thumb que existir; canais: a média basta
+const bestThumb = t => (t && (t.maxres || t.standard || t.high || t.medium || t.default || {}).url) || '';
+const chThumb = t => (t && (t.medium || t.high || t.default || {}).url) || '';
+const hiThumb = u => String(u || '').replace(/\/(mq|)default\.jpg/, '/hqdefault.jpg'); // thumbs antigas salvas no aparelho
 function chunk(a,n){ const r=[]; for(let i=0;i<a.length;i+=n) r.push(a.slice(i,i+n)); return r; }
 async function pool(items, limit, fn){
   const out = new Array(items.length); let i = 0;
@@ -357,14 +368,14 @@ function cardHTML(v, extra = ''){
   const badge = v.live === 'live' ? 'AO VIVO' : v.live === 'upcoming' ? 'EM BREVE' : fmtDur(v.sec);
   return `<div class="card" data-id="${esc(v.id)}">
     <button class="thumb" data-play="${esc(v.id)}" aria-label="Assistir">
-      ${v.thumb ? `<img loading="lazy" src="${esc(v.thumb)}" alt="">` : ''}
+      ${v.thumb ? `<img loading="lazy" src="${esc(hiThumb(v.thumb))}" alt="">` : ''}
       ${badge ? `<span class="dur">${esc(badge)}</span>` : ''}
     </button>
     <div class="meta"><div class="txt" data-play="${esc(v.id)}"><div class="ttl">${esc(v.title)}</div><div class="sub">${sub}</div></div>`;
 }
 function listHTML(vids, opts = {}){
   return vids.map(v => cardHTML(v, opts.extra?.(v)) +
-    (opts.remove ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover">✕</button>` : '') +
+    (opts.remove ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : '') +
     `</div></div>`).join('');
 }
 function renderList(el, vids, opts = {}){
@@ -432,7 +443,7 @@ async function fetchSubs(){
   const items = []; let pageToken;
   do{
     const j = await yt('subscriptions', { part:'snippet', mine:'true', maxResults:50, order:'alphabetical', pageToken });
-    for(const s of j.items || []) items.push({ sid: s.id, cid: s.snippet.resourceId.channelId, title: s.snippet.title, thumb: bestThumb(s.snippet.thumbnails) });
+    for(const s of j.items || []) items.push({ sid: s.id, cid: s.snippet.resourceId.channelId, title: s.snippet.title, thumb: chThumb(s.snippet.thumbnails) });
     pageToken = j.nextPageToken;
   }while(pageToken);
   LS.set('subs', { t: Date.now(), items });
@@ -677,6 +688,7 @@ function openPlayer(id){
   $('pTitle').textContent = v.title || ''; $('mTitle').textContent = v.title || '';
   $('pChannel').textContent = v.channel || ''; $('mChannel').textContent = v.channel || '';
   updateSaveBtn();
+  $('pAv').hidden = true; if(v.channelId) setAvatar(v.channelId, v.id);
   const wasFull = pOn() && !pMini();
   $('player').classList.add('on');
   setFull();
@@ -698,6 +710,20 @@ function closePlayer(){
   if(history.state?.p){ closing = true; history.back(); }
 }
 
+/* Foto do canal ao lado do nome (inscrições salvas no aparelho ou 1 unidade de cota) */
+const chAv = LS.get('chAv', {});
+async function setAvatar(cid, vid){
+  const img = $('pAv');
+  if(!cid){ img.hidden = true; return; }
+  let url = chAv[cid] || (LS.get('subs', { items: [] }).items.find(x => x.cid === cid) || {}).thumb;
+  if(!url && configOk()){
+    try{ const j = await yt('channels', { part:'snippet', id: cid }, { auth: !!hasToken() }); url = chThumb(j.items?.[0]?.snippet?.thumbnails); }catch{}
+  }
+  if(url && chAv[cid] !== url){ chAv[cid] = url; LS.set('chAv', chAv); }
+  if(playing?.id !== vid) return;
+  img.hidden = !url; if(url) img.src = url;
+}
+
 /* Recomendações: mais vídeos do mesmo canal (2 unidades de cota) + vídeos do seu Início */
 const recCache = new Map();
 async function loadRecs(v){
@@ -706,7 +732,7 @@ async function loadRecs(v){
   let chId = v.channelId, same = [];
   if(configOk()){
     try{
-      if(!chId){ await details([v.id]); chId = detCache.get(v.id)?.channelId; }
+      if(!chId){ await details([v.id]); chId = detCache.get(v.id)?.channelId; if(chId) setAvatar(chId, myId); }
       if(chId){
         if(!recCache.has(chId)){
           const j = await yt('playlistItems', { part:'contentDetails', playlistId: 'UU' + chId.slice(2), maxResults: 20 }, { auth: !!hasToken() });
@@ -732,7 +758,7 @@ function updateSaveBtn(){
   const on = !!(playing && saved?.has(playing.id));
   const b = $('pSave');
   b.classList.toggle('on', on);
-  b.textContent = on ? '✓ Salvo' : '+ Salvar';
+  b.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>' + (on ? 'Salvo' : 'Salvar');
 }
 window.addEventListener('popstate', () => {
   if(closing){ closing = false; return; }
@@ -773,11 +799,6 @@ $('logoutBtn').addEventListener('click', () => { if(confirm('Sair da conta Googl
 $('ytLogin').addEventListener('click', () => {
   window.open('https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=' +
     encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&next=%2F'), '_blank');
-});
-$('pApp').addEventListener('click', () => {
-  if(!playing) return;
-  let t = 0; try{ t = Math.floor(ytp?.getCurrentTime?.() || 0); ytp?.pauseVideo(); }catch{}
-  location.href = 'youtube://www.youtube.com/watch?v=' + encodeURIComponent(playing.id) + (t ? '&t=' + t + 's' : '');
 });
 $('searchForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -850,6 +871,9 @@ document.addEventListener('click', e => {
     y0 = null; pull = 0; ok = false; $('ptr').classList.remove('on', 'go');
   });
 })();
+
+/* thumbs novas em alta resolução: a lista salva com thumbs pequenas é buscada de novo */
+(function(){ const f = LS.get('feed', null); if(f && f.t && (f.items || []).some(x => /mqdefault/.test(x.thumb || ''))){ f.t = 0; LS.set('feed', f); } })();
 
 /* ---------- início ---------- */
 render();
