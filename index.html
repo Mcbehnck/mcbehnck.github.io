@@ -668,19 +668,31 @@ function discItems(){
 /* Mistura: a ordem muda a cada atualização (semente nova), mas fica igual ao trocar de aba.
    Cada vídeo das inscrições anda até ~MISTURA posições a partir da ordem por data,
    então os mais novos continuam perto do topo; as sugestões entram em intervalos variados. */
-const MISTURA = 10;
+const MISTURA = 10;  // quanto cada vídeo pode andar a partir da ordem por data
+const ESPACO  = 8;   // cada vídeo a mais do mesmo canal desce ~ESPACO posições
+const SEM_REPETIR = 3; // o mesmo canal não aparece de novo dentro de N cards
+function spread(list){ // reordena sem repetir canal muito perto, mantendo a ordem o máximo possível
+  const q = list.slice(), out = [];
+  while(q.length){
+    const recent = new Set(out.slice(-SEM_REPETIR).map(v => v.channelId));
+    let k = q.findIndex(v => !recent.has(v.channelId)); if(k < 0) k = 0;
+    out.push(q.splice(k, 1)[0]);
+  }
+  return out;
+}
 function seeded(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function newMix(){ LS.set('mixSeed', Math.floor(Math.random() * 2**31)); }
 function renderHome(el, items){
   const hid = new Set(LS.get('hiddenCh', []));
   const rnd = seeded(LS.get('mixSeed', 1));
+  const nth = {};
   const subs = items.filter(x => !hid.has(x.channelId))
-    .map((v, i) => [v, i + rnd() * MISTURA]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    .map((v, i) => [v, i + rnd() * MISTURA + (nth[v.channelId] = (nth[v.channelId] ?? -1) + 1) * ESPACO]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   const disc = discItems().map(v => [v, rnd()]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   const out = []; let d = 0, gap = 2 + Math.floor(rnd() * 3);
   subs.forEach(v => { out.push(v); if(--gap <= 0 && d < disc.length){ out.push(disc[d++]); gap = SUGESTOES_A_CADA - 1 + Math.floor(rnd() * 3); } });
   if(!subs.length) out.push(...disc);
-  renderList(el, out, {
+  renderList(el, spread(out), {
     empty: 'Nenhum vídeo recente.',
     extra: v => v.rec ? `<span class="rec">${esc(v.rec)}</span>` : '',
     remove: v => !!v.rec, rmKey: v => 'r' + v.channelId
