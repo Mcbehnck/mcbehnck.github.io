@@ -533,7 +533,8 @@ async function loadHome(force){
   try{
     setBar(0.03);
     // 1) inscrições (com login: lista nova; sem login: a última lista salva no aparelho)
-    const all = hasToken() ? await fetchSubs() : (LS.get('subs', { items: [] }).items);
+    const sv = LS.get('subs', null); // lista conferida há menos de 1 min: não busca de novo
+    const all = hasToken() && !(sv && Date.now() - sv.t < 60000) ? await fetchSubs() : (sv || { items: [] }).items;
     const hidden = new Set(LS.get('hiddenCh', []));
     const subs = all.map(x => x.cid).filter(c => !hidden.has(c));
     if(!subs.length){ el.innerHTML = '<div class="msg">' + (all.length ? 'Todos os canais estão escondidos do Início. Ligue algum em Inscrições.' : 'Você não segue nenhum canal.') + '</div>'; return; }
@@ -702,6 +703,32 @@ async function loadSubs(force){
   catch(e){ toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message); }
   finally{ subsBusy = false; }
 }
+/* Confere as inscrições ao abrir o app e ao voltar para ele (1 unidade a cada 50 canais).
+   Assim uma inscrição feita no YouTube, no Safari ou no app da tela de início aparece logo. */
+let lastSync = 0;
+async function syncSubs(){
+  if(!configOk() || !hasToken() || subsBusy || homeBusy || Date.now() - lastSync < 60000) return;
+  lastSync = Date.now();
+  const before = new Set((LS.get('subs', { items: [] }).items || []).map(x => x.cid));
+  subsBusy = true;
+  try{
+    const items = await fetchSubs(), now = new Set(items.map(x => x.cid));
+    const changed = items.length !== before.size || items.some(x => !before.has(x.cid));
+    if(changed){
+      const f = LS.get('feed', null);
+      if(f){ f.items = f.items.filter(v => now.has(v.channelId)); f.t = 0; LS.set('feed', f); }
+    }
+    subsBusy = false;
+    if(current === 'subs') renderSubs();
+    if(changed && current === 'home') loadHome(false);
+  }catch{}finally{ subsBusy = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState !== 'visible') return;
+  syncSubs();
+  if(current === 'home') loadHome(false); // Início com mais de 30 min é atualizado
+});
+
 function toggleFeed(cid){
   const h = new Set(LS.get('hiddenCh', []));
   h.has(cid) ? h.delete(cid) : h.add(cid);
@@ -1385,6 +1412,7 @@ window.addEventListener('online', () => { toast('Internet de volta'); if(current
 
 /* ---------- início ---------- */
 render();
+setTimeout(syncSubs, 800);
 if(navigator.onLine === false) setTimeout(() => toast('Sem internet. Mostrando o que está salvo no aparelho.'), 300);
 const waitGIS = setInterval(() => { if(initGIS()) clearInterval(waitGIS); }, 300);
 </script>
