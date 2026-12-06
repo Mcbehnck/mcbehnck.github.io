@@ -139,6 +139,8 @@
   body.hasmini main{padding-bottom:calc(var(--tab) + var(--sb) + 84px)}
   body.hasmini #toast{bottom:calc(var(--tab) + var(--sb) + 78px)}
   .rh{font-size:16px;font-weight:700;margin:26px 0 12px}
+  .ptop{font-size:20px;font-weight:700}
+  .list.first{margin-top:22px}
   .pinfo{padding:14px calc(var(--sr) + 16px) calc(var(--sb) + 20px) calc(var(--sl) + 16px)}
   .pinfo h2{font-size:18px;margin:0 0 6px;font-weight:700}
   .pinfo .sub{font-size:14px}
@@ -218,6 +220,7 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 <div id="player">
   <div class="top">
     <button class="ibtn" id="minP" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="ptop" id="pHead">Reproduzindo</div>
     <button class="ibtn" id="closeP" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="frame" id="frame">
@@ -832,7 +835,7 @@ async function loadRecs(v){
   for(let i = feed.length - 1; i > 0; i--){ const k = Math.floor(Math.random() * (i + 1)); [feed[i], feed[k]] = [feed[k], feed[i]]; }
   const b = fresh(feed).slice(0, 12);
   let html = '';
-  if(a.length) html += `<h3 class="rh">Mais deste canal</h3><div class="list">${listHTML(a, { noCh: true })}</div>`;
+  if(a.length) html += `<div class="list first">${listHTML(a, { noCh: true })}</div>`;
   if(b.length) html += `<h3 class="rh">Do seu Início</h3><div class="list">${listHTML(b)}</div>`;
   el.innerHTML = html || '<div class="msg">Sem recomendações por enquanto.</div>';
 }
