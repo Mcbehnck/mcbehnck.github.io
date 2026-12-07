@@ -50,6 +50,11 @@
   .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card)}
   .seg button{flex:1;height:38px;border-radius:10px;font-size:14px;font-weight:600;color:var(--mut)}
   .seg button.on{background:var(--soft);color:var(--acc)}
+  .hseg{margin:0 0 16px}
+  .sub.why{color:var(--acc);margin-top:3px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+  .chip{gap:4px;padding:0 10px 0 14px;font-weight:500}
+  .chip .ic{width:15px;height:15px;color:var(--mut)}
   .sett h3{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:8px 4px 10px}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
@@ -268,9 +273,16 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 
 <main>
   <section class="view on" id="v-home">
+    <div class="seg hseg" id="homeSeg"><button data-ht="subs" class="on">Inscrições</button><button data-ht="rec">Para você</button></div>
     <div class="bar" id="bar"><i></i></div>
-    <div class="list" id="homeList"></div>
-    <button class="pill more" id="homeMore" hidden>Carregar mais</button>
+    <div id="homeSubs">
+      <div class="list" id="homeList"></div>
+      <button class="pill more" id="homeMore" hidden>Carregar mais</button>
+    </div>
+    <div id="homeRec" hidden>
+      <div class="list" id="recList"></div>
+      <button class="pill more" id="recMore" hidden>Carregar mais</button>
+    </div>
   </section>
 
   <section class="view" id="v-search">
@@ -306,6 +318,10 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
   <section class="view sett" id="v-settings">
     <h3>Aparência</h3>
     <div class="grp" id="themeSeg"><button data-theme="auto">Automático<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button><button data-theme="light">Claro<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button><button data-theme="dark">Escuro<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div>
+    <h3>Seus interesses</h3>
+    <div class="chips" id="intList"></div>
+    <p class="hint">O app tira do que você assiste e usa na aba Para você. Toque num interesse para ele parar de ser usado.</p>
+    <div class="grp"><button id="recReset" hidden>Recomeçar recomendações</button></div>
   </section>
 
   <section class="view" id="v-history">
@@ -536,6 +552,8 @@ async function details(ids){
         cat: v.snippet?.categoryId,
         ar: w && h ? w / h : 16/9,
         views: +v.statistics?.viewCount || 0,
+        likes: +v.statistics?.likeCount || 0,
+        tags: (v.snippet?.tags || []).filter(t => t.length <= 40).slice(0, 10),
         short: sec > 0 && sec <= LIMITE_SHORT_SEG && h > w
       });
     }
@@ -547,7 +565,7 @@ async function details(ids){
 }
 
 /* ---------- renderização ---------- */
-function cardHTML(v, extra = '', noCh = false){
+function cardHTML(v, extra = '', noCh = false, why = ''){
   const ch = noCh ? '' : v.channelId ? `<span data-ch="${esc(v.channelId)}">${esc(v.channel)}</span>` : esc(v.channel);
   const sub = [ch, v.published ? ago(v.published) : '', extra].filter(Boolean).join(' · ');
   const badge = v.live === 'live' ? 'AO VIVO' : v.live === 'upcoming' ? 'EM BREVE' : fmtDur(v.sec);
@@ -556,10 +574,10 @@ function cardHTML(v, extra = '', noCh = false){
       ${v.thumb ? `<img loading="lazy" src="${esc(hiThumb(v.thumb))}" alt="">` : ''}
       ${progHTML(v.id)}${badge ? `<span class="dur">${esc(badge)}</span>` : ''}
     </button>
-    <div class="meta"><div class="txt" data-play="${esc(v.id)}"><div class="ttl">${esc(v.title)}</div><div class="sub">${sub}</div></div>`;
+    <div class="meta"><div class="txt" data-play="${esc(v.id)}"><div class="ttl">${esc(v.title)}</div><div class="sub">${sub}</div>${why ? `<div class="sub why">${esc(why)}</div>` : ''}</div>`;
 }
 function listHTML(vids, opts = {}){
-  return vids.map(v => cardHTML(v, opts.extra?.(v), typeof opts.noCh === 'function' ? opts.noCh(v) : opts.noCh) +
+  return vids.map(v => cardHTML(v, opts.extra?.(v), typeof opts.noCh === 'function' ? opts.noCh(v) : opts.noCh, opts.why?.(v)) +
     ((typeof opts.remove === 'function' ? opts.remove(v) : opts.remove) ? `<button class="x" data-rm="${esc(opts.rmKey ? opts.rmKey(v) : v.id)}" aria-label="Remover"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : '') +
     `</div></div>`).join('');
 }
@@ -742,6 +760,287 @@ $('homeMore').addEventListener('click', async () => {
 });
 // limpa dados das sugestões de canais não inscritos, que saíram
 ['disc', 'featCh', 'noRec', 'discOn'].forEach(k => LS.del(k));
+
+/* ---------- Para você: recomendações feitas no aparelho ----------
+   1) Perfil de interesses: palavras e tags dos vídeos que você assistiu (pesa mais o que você viu até o fim
+      e o que viu há pouco), das suas curtidas no YouTube e, com peso menor, dos vídeos dos seus canais.
+      Termos que aparecem em vários canais valem mais que nomes de série ou de canal.
+   2) Buscas: algumas "Porque você assistiu…" (palavras fortes de um vídeo recente) e algumas por interesse.
+      Só vídeos de 4 min ou mais (a busca já exclui Shorts), que dá para tocar no app.
+   3) Filtro e ordem: fora Shorts, ao vivo, vistos, dispensados e canais em que você já é inscrito (esses estão
+      em Inscrições). Ordena por quanto o vídeo combina com você × qualidade (curtidas por visualização,
+      visualizações para o tamanho do canal) e no máximo REC_POR_CANAL vídeos de cada canal.
+   Cota: cada busca custa 100 unidades; detalhes e canais, 1 a cada 50. */
+const REC_BUSCAS = 4;       // buscas por atualização
+const REC_BUSCAS_DIA = 16;  // limite por dia neste aparelho (a cota é dividida com quem usa o site)
+const REC_HORAS = 12;       // a lista se atualiza sozinha depois disso
+const REC_MAX = 240;        // vídeos guardados
+const REC_POR_CANAL = 2;
+const REC_MIN_VIEWS = 2000;
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const STOP = new Set(`a o as os um uma uns umas de da do das dos e em no na nos nas num numa por pra pras pro pros para com sem que se ao aos meu minha meus minhas seu sua seus suas teu tua nosso nossa eu voce vc ele ela eles elas isso isto esse essa este esta esses essas aquele aquela como quando onde porque qual quais quem ja nao sim ou mas tambem foi era ser ter tem tinha vai vou fiz fez faz fazer feito estao tao ate sobre entre depois antes agora aqui ali todo toda todos todas nunca sempre cada muito muita muitos muitas mais menos pouco tudo nada coisa coisas dia dias vez vezes ano anos hoje ontem amanha
+the of to in on for with and or is are was be by at from it its this that my your you we they he she how what why when who vs ft feat new best top all our out not can get just one two
+video videos canal episodio ep parte part live vivo react reagindo reacao oficial official novo nova novos novas melhor melhores shorts short full clipe clip trailer teaser completo completa reupload legendado dublado especial explicado explicada entenda saiba veja assista primeiro primeira final ultimo ultima vale pena`.split(/\s+/).map(fold));
+const words = s => String(s || '').replace(/#\S+|https?:\S+/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/* termos de um vídeo: palavras e pares de palavras do título, mais as tags curtas (chave sem acento -> como mostrar) */
+function vidTerms(v){
+  if(v._t) return v._t;
+  const chn = words(v.channel).map(fold).join(' '), out = new Map();
+  const ok = w => { const f = fold(w); return f.length >= 3 && !STOP.has(f) && !/^\d+$/.test(f); };
+  const add = ws => { const k = ws.map(fold).join(' '); if(k !== chn && !out.has(k)) out.set(k, ws.join(' ').toLowerCase()); };
+  const ws = words(v.title);
+  for(let i = 0; i < ws.length; i++){
+    if(!ok(ws[i])) continue;
+    add([ws[i]]);
+    if(i + 1 < ws.length && ok(ws[i + 1])) add([ws[i], ws[i + 1]]);
+  }
+  for(const t of v.tags || []){
+    const tw = words(t).filter(ok); if(!tw.length || tw.length > 3) continue;
+    add(tw); if(tw.length > 1) tw.forEach(w => add([w]));
+  }
+  Object.defineProperty(v, '_t', { value: out, enumerable: false }); // não vai para o localStorage
+  return out;
+}
+let profC = null;
+function profile(){
+  if(profC && Date.now() - profC.t < 30000) return profC;
+  const neg = LS.get('recNeg', {}), blockT = new Set(LS.get('recBlockT', [])), now = Date.now();
+  const terms = new Map();
+  const feed = (v, w) => {
+    if(!v || !v.title || !(w > 0)) return;
+    for(const [k, d] of vidTerms(v)){
+      let t = terms.get(k); if(!t) terms.set(k, t = { w: 0, d, ch: new Set() });
+      t.w += w * (k.includes(' ') ? 1.4 : 1); t.ch.add(v.channelId || v.channel);
+    }
+  };
+  for(const h of getHist()){
+    const p = posMap[h.id], done = p && p[1] ? Math.min(1, p[0] / p[1]) : .35;
+    feed(h, (.3 + done * 1.7) * Math.pow(.5, (now - h.ts) / (30 * 864e5)) * 2);
+  }
+  for(const v of LS.get('liked', { items: [] }).items || []) feed(v, 1);
+  for(const v of LS.get('feed', { items: [] }).items || []) feed(v, .2);
+  for(const v of popItems()) feed(v, .12);
+  const w = new Map(); const list = [];
+  for(const [k, t] of terms){
+    if(blockT.has(k) || k.split(' ').some(x => blockT.has(x))) continue;
+    // um canal só: provavelmente nome de série ou do próprio canal
+    const s = t.w * Math.min(1, .3 + .35 * (t.ch.size - 1)) * Math.pow(.5, neg[k] || 0);
+    w.set(k, s); list.push({ k, d: t.d, s, n: t.ch.size });
+  }
+  list.sort((a, b) => b.s - a.s);
+  return profC = { t: now, w, list, max: list[0]?.s || 1 };
+}
+function relScore(v, prof){
+  let s = 0, n = 0;
+  for(const k of vidTerms(v).keys()){ n++; s += prof.w.get(k) || 0; }
+  return n ? s / Math.sqrt(n) / prof.max : 0;
+}
+function recQuality(v, subs){
+  const age = Math.max(1, (Date.now() - new Date(v.published)) / 864e5);
+  const lr = v.likes && v.views ? v.likes / v.views : .03;
+  const qLike = Math.min(1.4, Math.max(.4, lr / .035));
+  const qReach = subs ? Math.min(1.4, Math.max(.6, 1 + .2 * Math.log10(v.views / subs))) : 1; // visualizações para o tamanho do canal
+  const qViews = Math.min(1.2, Math.max(.5, Math.log10(v.views) / 5));
+  const fresh = age < 45 ? 1.15 : age > 1500 ? .85 : 1;
+  return qLike * qReach * qViews * fresh;
+}
+/* consultas: palavras mais fortes de vídeos vistos há pouco + interesses do perfil, sem repetir em 3 dias */
+function recQueries(n){
+  const prof = profile(), used = LS.get('recQ', {}), now = Date.now(), qs = [];
+  for(const k in used) if(now - used[k] > 3 * 864e5) delete used[k];
+  const take = (q, why) => { const f = fold(q); if(!q || used[f] || qs.some(x => fold(x.q) === f)) return false; qs.push({ q, why }); return true; };
+  const seeds = getHist().filter(h => {
+    const p = posMap[h.id];
+    return now - h.ts < 21 * 864e5 && (!p || !p[1] || p[0] / p[1] > .3);
+  });
+  for(const h of seeds){
+    if(qs.length >= Math.ceil(n / 2)) break;
+    const ts = [...vidTerms(h)].filter(([k]) => !k.includes(' '));
+    if(ts.length < 2) continue;
+    const order = new Map(ts.map(([k], i) => [k, i]));
+    const top = ts.map(([k, d]) => ({ k, d, s: (prof.w.get(k) || 0) + 1 / (2 + order.get(k)) })).sort((a, b) => b.s - a.s).slice(0, 3)
+      .sort((a, b) => order.get(a.k) - order.get(b.k));
+    take(top.map(x => x.d).join(' '), { by: 'h', id: h.id, title: h.title });
+  }
+  // pares de palavras e tags valem mesmo de um canal só; uma palavra sozinha só se aparece em 2 canais ou mais
+  let pool2 = prof.list.filter(x => x.n >= 2 || x.k.includes(' ')).slice(0, 25);
+  // uma palavra sozinha que faz parte de um par forte ("negros" de "buracos negros") dá lugar ao par
+  pool2 = pool2.filter(x => x.k.includes(' ') || !pool2.some(y => y.k.includes(' ') && y.k.split(' ').includes(x.k) && y.s >= x.s * .4));
+  for(const x of shuffle(pool2).sort((a, b) => b.s * Math.random() - a.s * Math.random())){
+    if(qs.length >= n) break;
+    take(x.d, { by: 't', t: x.d });
+  }
+  qs.forEach(x => used[fold(x.q)] = now); LS.set('recQ', used);
+  return qs;
+}
+const recUse = () => { const d = new Date().toDateString(), u = LS.get('recUse', { d, n: 0 }); return u.d === d ? u : { d, n: 0 }; };
+async function chStats(cids){ // nº de inscritos dos canais (1 unidade a cada 50), guardado por 30 dias
+  const st = LS.get('chSt', {}), now = Date.now();
+  for(const k in st) if(now - st[k][1] > 30 * 864e5) delete st[k];
+  const need = [...new Set(cids)].filter(c => c && !st[c]);
+  for(const part of chunk(need, 50)){
+    const j = await yt('channels', { part: 'statistics', id: part.join(','), maxResults: 50 }, { auth: !!hasToken() });
+    for(const c of j.items || []) st[c.id] = [c.statistics?.hiddenSubscriberCount ? 0 : +c.statistics?.subscriberCount || 0, now];
+  }
+  LS.set('chSt', st);
+  return st;
+}
+let recBusy = false;
+async function recFetch(n){
+  const u = recUse(); n = Math.min(n, REC_BUSCAS_DIA - u.n);
+  if(n <= 0){ const e = new Error('Limite de buscas de hoje atingido. Amanhã tem mais recomendações.'); e.limit = true; throw e; }
+  if(hasToken()){ // suas curtidas no YouTube entram no perfil (1 unidade por dia)
+    try{
+      const j = await yt('videos', { part: 'snippet', myRating: 'like', maxResults: 50 }, { ttl: 1440 });
+      LS.set('liked', { items: (j.items || []).map(v => ({ id: v.id, title: v.snippet?.title, channel: v.snippet?.channelTitle, channelId: v.snippet?.channelId, tags: (v.snippet?.tags || []).slice(0, 10) })) });
+      profC = null;
+    }catch(e){ if(e.reason === 'quotaExceeded') throw e; }
+  }
+  const qs = recQueries(n);
+  if(!qs.length){ const e = new Error(getHist().length ? 'Sem ideias novas de busca por agora. Assista a mais vídeos ou volte amanhã.' : 'Assista a alguns vídeos para o app aprender do que você gosta.'); e.limit = true; throw e; }
+  const lang = (navigator.language || 'pt').slice(0, 2), found = new Map(); let err = null;
+  await pool(qs, 4, async (x, i) => {
+    let j;
+    try{ j = await yt('search', { part: 'snippet', type: 'video', q: x.q, maxResults: 25, videoDuration: i % 2 ? 'long' : 'medium', videoEmbeddable: 'true', relevanceLanguage: lang, safeSearch: 'moderate' }, { auth: !!hasToken(), ttl: 360 }); }
+    catch(e){ err = e; throw e; }
+    const v2 = recUse(); v2.n++; LS.set('recUse', v2);
+    for(const it of j.items || []) if(it.id?.videoId && !found.has(it.id.videoId)) found.set(it.id.videoId, x.why);
+  });
+  if(!found.size && err) throw err;
+  const vids = await details([...found.keys()]);
+  const st = await chStats(vids.map(v => v.channelId));
+  const pl = LS.get('recPool', { t: 0, items: [] }), have = new Set(pl.items.map(v => v.id)), now = Date.now();
+  for(const v of vids) if(!have.has(v.id)) pl.items.push({ ...v, why: found.get(v.id), q: +recQuality(v, st[v.channelId]?.[0]).toFixed(3), at: now });
+  pl.t = now; pl.items = recClean(pl.items);
+  LS.set('recPool', pl);
+  return vids.length;
+}
+function recClean(items){ // tira o que não serve mais e guarda os REC_MAX melhores
+  const subs = new Set((LS.get('subs', { items: [] }).items || []).map(x => x.cid));
+  const seen = new Set(getHist().map(h => h.id)), no = new Set(LS.get('recNo', [])), blockCh = new Set(LS.get('recBlockCh', []));
+  const prof = profile(), now = Date.now();
+  return items.filter(v => v && !v.short && (!v.live || v.live === 'none') && v.sec >= 120 && v.views >= REC_MIN_VIEWS
+      && !subs.has(v.channelId) && !seen.has(v.id) && !no.has(v.id) && !blockCh.has(v.channelId) && now - v.at < 21 * 864e5)
+    .map(v => [v, relScore(v, prof) * v.q]).sort((a, b) => b[1] - a[1]).slice(0, REC_MAX).map(x => x[0]);
+}
+let recAll = [], recShown = PAGINA;
+function renderRec(keepPage){
+  const pl = LS.get('recPool', null), el = $('recList');
+  if(!pl || !pl.items.length){ recAll = []; $('recMore').hidden = true; return false; }
+  const prof = profile(), rnd = seeded(LS.get('recSeed', 1));
+  const cand = recClean(pl.items).map(v => [v, Math.pow(relScore(v, prof), .8) * v.q * (.85 + rnd() * .3)]);
+  // variedade: cada vídeo a mais do mesmo motivo (mesma busca) vale um pouco menos
+  const used = {}, scored = [];
+  while(cand.length){
+    let bi = 0, bs = -1;
+    cand.forEach(([v, sc], i) => { const s2 = sc * Math.pow(.8, used[JSON.stringify(v.why)] || 0); if(s2 > bs){ bs = s2; bi = i; } });
+    const [[v]] = cand.splice(bi, 1); const k = JSON.stringify(v.why); used[k] = (used[k] || 0) + 1; scored.push(v);
+  }
+  // no máximo REC_POR_CANAL de cada canal na frente; o resto vai para o fim
+  const cnt = {}, first = [], rest = [];
+  for(const v of scored) (cnt[v.channelId] = (cnt[v.channelId] || 0) + 1) <= REC_POR_CANAL ? first.push(v) : rest.push(v);
+  recAll = spread(first).concat(spread(rest));
+  if(!keepPage) recShown = PAGINA;
+  showRec(el);
+  return true;
+}
+const recWhy = v => !v.why ? '' : v.why.by === 'h' ? 'Porque você assistiu “' + v.why.title + '”' : 'Sobre ' + v.why.t;
+const recOpts = { extra: homeExtra, remove: true, rmKey: v => 'r' + v.id, why: recWhy };
+function showRec(el = $('recList')){
+  renderList(el, recAll.slice(0, recShown), { ...recOpts, empty: 'Nada por aqui ainda.' });
+  $('recMore').hidden = !recAll.length;
+}
+async function loadRec(force){
+  const el = $('recList'), pl = LS.get('recPool', null);
+  const had = pl && pl.items.length && renderRec(true);
+  if(!configOk()){ el.innerHTML = '<div class="msg">Cole sua chave de API e seu Client ID no topo do arquivo HTML.</div>'; return; }
+  if(!force && pl && Date.now() - pl.t < REC_HORAS * 36e5) return;
+  if(recBusy){ if(force) toast('Já está atualizando…'); return; }
+  if(!getHist().length && !(LS.get('feed', { items: [] }).items || []).length){
+    el.innerHTML = '<div class="msg">Assista a alguns vídeos e o app vai aprender do que você gosta.</div>'; return;
+  }
+  recBusy = true; relSpin();
+  if(!had) el.innerHTML = skelHTML(4);
+  if(force) toast('Procurando vídeos para você…');
+  try{
+    setBar(.2);
+    const before = new Set((pl?.items || []).map(v => v.id));
+    await recFetch(REC_BUSCAS);
+    LS.set('recSeed', Math.floor(Math.random() * 2**31));
+    renderRec(false);
+    const novos = recAll.filter(v => !before.has(v.id)).length;
+    if(!recAll.length) el.innerHTML = '<div class="msg">Nenhuma recomendação boa desta vez. Tente de novo mais tarde.</div>';
+    else if(force) toast(novos ? (novos === 1 ? '1 vídeo novo' : novos + ' vídeos novos') : 'Nenhum vídeo novo desta vez');
+  }catch(e){
+    if(!had) el.innerHTML = `<div class="msg">${esc(e.message)}</div>`;
+    if(had || force) toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message);
+  }finally{ recBusy = false; setBar(null); relSpin(); }
+}
+$('recMore').addEventListener('click', async () => {
+  const b = $('recMore');
+  if(recShown >= recAll.length){
+    if(recBusy) return; recBusy = true;
+    b.disabled = true; b.textContent = 'Procurando…';
+    try{ await recFetch(2); const shown = new Set(recAll.slice(0, recShown).map(v => v.id)); renderRec(true); recAll = recAll.filter(v => shown.has(v.id)).concat(recAll.filter(v => !shown.has(v.id))); }
+    catch(e){ toast(e.auth ? 'Sessão expirada. Toque em Entrar.' : e.message); }
+    finally{ recBusy = false; b.disabled = false; b.textContent = 'Carregar mais'; }
+  }
+  const html = listHTML(recAll.slice(recShown, recShown + PAGINA), recOpts);
+  recShown += PAGINA;
+  $('recList').insertAdjacentHTML('beforeend', html);
+});
+/* ✕ num card: o vídeo some, as palavras dele pesam menos e, depois de 2 vídeos dispensados do mesmo canal, o canal sai */
+function recDismiss(id){
+  const pl = LS.get('recPool', { t: 0, items: [] }), v = pl.items.find(x => x.id === id);
+  LS.set('recNo', [id, ...LS.get('recNo', []).filter(x => x !== id)].slice(0, 600));
+  if(v){
+    const prof = profile(), neg = LS.get('recNeg', {});
+    [...vidTerms(v).keys()].sort((a, b) => (prof.w.get(b) || 0) - (prof.w.get(a) || 0)).slice(0, 3).forEach(k => neg[k] = (neg[k] || 0) + 1);
+    LS.set('recNeg', neg);
+    const nc = LS.get('recNoCh', {}); nc[v.channelId] = (nc[v.channelId] || 0) + 1; LS.set('recNoCh', nc);
+    if(nc[v.channelId] >= 2){ LS.set('recBlockCh', [...new Set([...LS.get('recBlockCh', []), v.channelId])]); toast('Não vou mais recomendar ' + v.channel); }
+    else toast('Ok, menos vídeos assim');
+    profC = null;
+  }
+  pl.items = pl.items.filter(x => x.id !== id); LS.set('recPool', pl);
+  recAll = recAll.filter(x => x.id !== id); recShown = Math.max(0, recShown - 1);
+  const card = document.querySelector(`#recList .card[data-id="${CSS.escape(id)}"]`);
+  if(card){ card.style.transition = 'opacity .2s'; card.style.opacity = '0'; setTimeout(() => { card.remove(); if(!recAll.length) showRec(); }, 200); }
+}
+/* aba do Início: Inscrições ou Para você */
+let homeTab = LS.get('homeTab', 'subs') === 'rec' ? 'rec' : 'subs';
+function setHomeTab(t, load = true){
+  homeTab = t; LS.set('homeTab', t);
+  document.querySelectorAll('#homeSeg button').forEach(b => b.classList.toggle('on', b.dataset.ht === t));
+  $('homeSubs').hidden = t !== 'subs'; $('homeRec').hidden = t !== 'rec';
+  relSpin();
+  if(load) t === 'rec' ? loadRec(false) : loadHome(false);
+}
+$('homeSeg').addEventListener('click', e => { const b = e.target.closest('[data-ht]'); if(b && b.dataset.ht !== homeTab){ window.scrollTo(0, 0); setHomeTab(b.dataset.ht); } });
+/* Ajustes: interesses que o app tirou do que você assiste (tocar tira) */
+function renderInterests(){
+  const l = profile().list.filter(x => x.n >= 2 || x.k.includes(' ')).slice(0, 16);
+  $('intList').innerHTML = l.length ? l.map(x => `<button class="pill chip" data-int="${esc(x.k)}">${esc(x.d)}<svg class="ic" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`).join('')
+    : '<span class="hint" style="margin:0">Assista a alguns vídeos para aparecerem aqui.</span>';
+  const b = LS.get('recBlockT', []).length + LS.get('recBlockCh', []).length;
+  $('recReset').hidden = !b && !LS.get('recPool', null);
+}
+$('intList').addEventListener('click', e => {
+  const b = e.target.closest('[data-int]'); if(!b) return;
+  LS.set('recBlockT', [...new Set([...LS.get('recBlockT', []), b.dataset.int])]); profC = null;
+  toast('“' + b.textContent + '” não vai mais ser usado'); renderInterests();
+});
+$('recReset').addEventListener('click', () => {
+  if(!confirm('Apagar as recomendações e o que você dispensou? O histórico continua.')) return;
+  ['recPool', 'recNo', 'recNeg', 'recNoCh', 'recBlockCh', 'recBlockT', 'recQ'].forEach(k => LS.del(k)); profC = null;
+  $('recList').innerHTML = ''; recAll = []; renderInterests(); toast('Recomendações recomeçadas');
+});
+/* parecidos com o vídeo tocando, sem gastar cota: termos em comum com o que já está no aparelho */
+function similar(v, cands, n){
+  const mine = vidTerms(v); if(!mine.size) return [];
+  return cands.map(c => { let s = 0; for(const k of vidTerms(c).keys()) if(mine.has(k)) s += k.includes(' ') ? 2 : 1; return [c, s]; })
+    .filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+}
 
 /* ---------- Inscrições ---------- */
 async function fetchSubs(){
@@ -1130,7 +1429,7 @@ async function searchChannels(cids){ // foto e nº de inscritos (1 unidade)
 const getHist = () => LS.get('hist', []);
 function addHist(v){
   const h = getHist().filter(x => x.id !== v.id);
-  h.unshift({ id:v.id, title:v.title, channel:v.channel, channelId:v.channelId, thumb:v.thumb, sec:v.sec, ts: Date.now() });
+  h.unshift({ id:v.id, title:v.title, channel:v.channel, channelId:v.channelId, thumb:v.thumb, sec:v.sec, tags:v.tags, ts: Date.now() });
   LS.set('hist', h.slice(0, 500));
 }
 function renderHist(){
@@ -1179,7 +1478,7 @@ window.addEventListener('pagehide', savePos);
 let playing = null;
 function findVid(id){
   return detCache.get(id) || getHist().find(x=>x.id===id) || (LS.get('feed',{items:[]}).items||[]).find(x=>x.id===id) || popItems().find(x=>x.id===id)
-      || (lastSearch?.items||[]).find(x=>x.id===id);
+      || (lastSearch?.items||[]).find(x=>x.id===id) || (LS.get('recPool',{items:[]}).items||[]).find(x=>x.id===id);
 }
 /* Player: YouTube IFrame API com os controles normais do YouTube */
 const ICON = {
@@ -1354,7 +1653,7 @@ async function setAvatar(cid, vid){
   img.hidden = !url; if(url) img.src = url;
 }
 
-/* Recomendações: mais vídeos do mesmo canal (2 unidades de cota) + vídeos do seu Início (recentes e mais vistos) */
+/* Recomendações no player: mais vídeos do mesmo canal (2 unidades de cota) + parecidos com este vídeo (de Para você e dos seus canais, sem gastar cota) */
 const recCache = new Map();
 async function loadRecs(v){
   const el = $('recList'), myId = v.id;
@@ -1377,11 +1676,17 @@ async function loadRecs(v){
   const seen = new Set([myId]);
   const fresh = a => a.filter(x => x && !seen.has(x.id) && seen.add(x.id));
   const a = fresh(same).slice(0, 8);
-  const feed = shuffle([...(LS.get('feed', { items: [] }).items || []), ...popItems()].filter(x => x.channelId !== chId));
-  const b = fresh(feed).slice(0, 12);
+  // parecidos: o que já está no aparelho (Para você e seus canais) com palavras em comum com este vídeo
+  const watched = new Set(getHist().slice(1).map(h => h.id));
+  const others = x => x.channelId !== chId && !watched.has(x.id);
+  const feed = [...(LS.get('feed', { items: [] }).items || []), ...popItems()].filter(others);
+  const recs = recClean(LS.get('recPool', { items: [] }).items || []).filter(others);
+  const me = detCache.get(myId) || v;
+  const sim = fresh(similar(me, shuffle([...recs, ...feed]), 12));
+  const b = sim.concat(fresh(shuffle(recs.slice(0, 30)).slice(0, Math.max(0, 6 - sim.length))), fresh(shuffle(feed))).slice(0, 14);
   let html = '';
   if(a.length) html += `<div class="list first">${listHTML(a, { noCh: true })}</div>`;
-  if(b.length) html += `<h3 class="rh">Do seu Início</h3><div class="list">${listHTML(b)}</div>`;
+  if(b.length) html += `<h3 class="rh">${sim.length ? 'Parecidos' : 'Para você'}</h3><div class="list">${listHTML(b)}</div>`;
   el.innerHTML = html || '<div class="msg">Sem recomendações por enquanto.</div>';
 }
 window.addEventListener('popstate', () => {
@@ -1439,7 +1744,8 @@ function show(v){
   document.querySelector('header').classList.toggle('inch', inner);
   updateHeader();
   window.scrollTo(0, 0);
-  if(v === 'home') loadHome(false);
+  if(v === 'home') homeTab === 'rec' ? loadRec(false) : loadHome(false);
+  if(v === 'settings') renderInterests();
   if(v === 'history') renderHist();
   if(v === 'channel') renderSubBtn();
   if(v === 'subs') loadSubs(false);
@@ -1472,8 +1778,8 @@ $('themeSeg').addEventListener('click', e => {
 /* ---------- eventos ---------- */
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.v === 'home' && current === 'home'){ if(window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' }); else refresh(); return; } show(b.dataset.v); });
 /* botão de atualizar (Início e Inscrições); tocar de novo na aba Início também atualiza */
-function relSpin(){ $('hRel').classList.toggle('spin', current === 'subs' ? subsBusy : homeBusy); }
-function refresh(){ window.scrollTo(0, 0); current === 'subs' ? loadSubs(true) : loadHome(true); relSpin(); }
+function relSpin(){ $('hRel').classList.toggle('spin', current === 'subs' ? subsBusy : homeTab === 'rec' ? recBusy : homeBusy); }
+function refresh(){ window.scrollTo(0, 0); current === 'subs' ? loadSubs(true) : homeTab === 'rec' ? loadRec(true) : loadHome(true); relSpin(); }
 $('hRel').addEventListener('click', refresh);
 $('hAction').addEventListener('click', () => {
   const a = $('hAction').dataset.act;
@@ -1496,6 +1802,7 @@ document.addEventListener('click', async e => {
   if(rm){
     const key = rm.dataset.rm;
     if(current === 'history'){ LS.set('hist', getHist().filter(x => 'h' + x.ts !== key)); renderHist(); }
+    if(current === 'home' && key[0] === 'r') recDismiss(key.slice(1));
     return;
   }
   const sb = t.closest('[data-subch]');
@@ -1538,6 +1845,7 @@ window.addEventListener('offline', () => toast('Sem internet. Mostrando o que es
 window.addEventListener('online', () => { toast('Internet de volta'); if(current === 'home') loadHome(false); });
 
 /* ---------- início ---------- */
+setHomeTab(homeTab, false);
 render();
 setTimeout(syncSubs, 800);
 if(navigator.onLine === false) setTimeout(() => toast('Sem internet. Mostrando o que está salvo no aparelho.'), 300);
