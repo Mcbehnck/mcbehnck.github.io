@@ -145,8 +145,8 @@
   nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #player{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;overflow-y:auto}
   #player.on{display:flex}
-  #player{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease;will-change:transform}
-  #player.enter{transform:translateY(100%);opacity:.4;transition:none}
+  #player{transition:opacity .24s ease}
+  #player.enter{opacity:0;transition:none} /* abrir: fade */
   #player.leave{opacity:0;transition:opacity .22s ease} /* fechar: só fade, sem deslizar (o vídeo travava ao descer) */
   /* minimizar: o player some rápido e o vídeo aparece flutuando no canto (sem animar o iframe, que piscava) */
   #player.shrink{opacity:0;transition:opacity .2s ease-out}
@@ -154,13 +154,9 @@
   #player.pop{opacity:0;transition:none}
   #player.mini.leave{transform:none;opacity:0;transition:opacity .22s ease}
   .view.on{animation:vIn .22s ease}
-  #v-channel.on,#v-playlist.on{animation:vSide .26s cubic-bezier(.2,.8,.2,1)}
-  @keyframes vIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  @keyframes vSide{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
-  button{transition:opacity .15s,transform .15s,background .15s}
+    @keyframes vIn{from{opacity:0}to{opacity:1}} /* todas as trocas de tela são só fade */
+  button{transition:opacity .15s,background .15s}
   button:active{opacity:.65}
-  .thumb{transition:transform .18s ease}
-  .thumb:active{transform:scale(.98)}
   /* celular deitado: o site continua usável; vídeo cabe na altura e as listas viram 2 colunas */
   @media (orientation: landscape){
     #player:not(.mini) .frame{width:min(100%, calc((var(--H,100vh) - 64px) * 16 / 9));margin:0 auto}
@@ -205,8 +201,8 @@
   .acct button:active{background:var(--soft)}
   .acct .out{color:#ff5b5b}
   .acct svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-  #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1);max-width:90vw;text-align:center}
-  #toast.on{opacity:1;transform:translateX(-50%)}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab) + var(--sb) + 14px);z-index:30;background:#333;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+  #toast.on{opacity:1}
   /* abertura: o ícone se desenha e a tela some em fade (~1s); não bloqueia toques */
   #splash{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;pointer-events:none;
     animation:spOut .35s ease .62s forwards}
@@ -1261,7 +1257,7 @@ let animT = null;
 function slideIn(){
   const pl = $('player');
   pl.classList.remove('leave'); pl.classList.add('enter');
-  void pl.offsetWidth; // aplica a posição inicial antes de animar
+  void pl.offsetWidth; // aplica a opacidade inicial antes do fade
   requestAnimationFrame(() => pl.classList.remove('enter'));
 }
 const FLY = 300;
@@ -1399,7 +1395,7 @@ new MutationObserver(ms => {
   }
 }).observe(document.querySelector('main'), { childList: true, subtree: true });
 
-/* player: arrastar para baixo (pela barra de cima, ou pela página quando já está no topo) minimiza */
+/* player: arrastar para baixo (esmaece conforme o dedo desce) (pela barra de cima, ou pela página quando já está no topo) minimiza */
 (() => {
   const pl = $('player'); let y0 = 0, t0 = 0, dy = 0, st = 0; // st: 0 nada, 1 talvez, 2 arrastando
   pl.addEventListener('touchstart', e => {
@@ -1413,7 +1409,7 @@ new MutationObserver(ms => {
     if(st === 1){ if(dy < -4){ st = 0; return; } if(dy < 8) return; st = 2; pl.classList.add('drag'); }
     e.preventDefault();
     const d = Math.max(0, dy - 8);
-    pl.style.transform = `translateY(${d}px)`; pl.style.opacity = String(Math.max(.35, 1 - d / 600));
+    pl.style.opacity = String(Math.max(.3, 1 - d / 300)); // arrastar só esmaece (sem mover a tela)
   }, { passive: false });
   const end = () => {
     if(st !== 2){ st = 0; return; } st = 0;
