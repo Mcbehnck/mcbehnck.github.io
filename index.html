@@ -223,12 +223,6 @@
   @keyframes spFade{to{opacity:1}}
   @keyframes spOut{to{opacity:0;visibility:hidden}}
   @media (prefers-reduced-motion: reduce){ #splash circle{animation:none;stroke-dashoffset:0} #splash path{animation:none;opacity:1} }
-  /* título grande (estilo iOS): fica no topo da página e o título pequeno da barra aparece em fade ao rolar */
-  .lt{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:2px 4px 16px}
-  .lt[hidden]{display:none}
-  header.big h1{opacity:0}
-  header{transition:border-color .2s}
-  header.big{border-bottom-color:transparent}
   /* Ajustes: lista agrupada como no iPhone */
   .grp{border-radius:12px;background:var(--card);overflow:hidden;margin:0 0 26px}
   .grp button{width:100%;height:48px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-size:16px;text-align:left;position:relative}
@@ -278,7 +272,6 @@ const LIMITE_SHORT_SEG   = 180;  // até 3 minutos
 </div>
 
 <main>
-  <div class="lt" id="bigTitle">Início</div>
   <section class="view on" id="v-home">
     <div class="seg hseg" id="homeSeg"><button data-ht="subs" class="on">Inscrições</button><button data-ht="rec">Para você</button></div>
     <div class="bar" id="bar"><i></i></div>
@@ -1749,10 +1742,8 @@ function show(v){
   $('hSet').hidden = inner || v === 'settings';
   if(v === 'settings') syncThemeSeg();
   document.querySelector('header').classList.toggle('inch', inner);
-  $('bigTitle').textContent = TITLES[v] || ''; $('bigTitle').hidden = !BIG.has(v);
-  $('bigTitle').style.animation = 'none'; void $('bigTitle').offsetWidth; $('bigTitle').style.animation = 'vIn .22s ease';
   updateHeader();
-  window.scrollTo(0, 0); updBig();
+  window.scrollTo(0, 0);
   if(v === 'home') homeTab === 'rec' ? loadRec(false) : loadHome(false);
   if(v === 'settings') renderInterests();
   if(v === 'history') renderHist();
@@ -1761,10 +1752,6 @@ function show(v){
   if(v === 'search' && !$('searchList').innerHTML && lastSearch){ $('q').value = lastSearch.q; renderSearch($('searchList'), lastSearch); }
   if(v === 'search') updSearchSub(); // inscrição pode ter mudado na página do canal
 }
-/* título grande: some ao rolar e o pequeno aparece na barra */
-const BIG = new Set(['home', 'search', 'subs', 'history', 'settings']);
-function updBig(){ document.querySelector('header').classList.toggle('big', BIG.has(current) && window.scrollY < 34); }
-window.addEventListener('scroll', updBig, { passive: true });
 function updateHeader(){
   const b = $('hAction');
   const logged = hasToken();
