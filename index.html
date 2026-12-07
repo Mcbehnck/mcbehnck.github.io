@@ -147,7 +147,7 @@
   #player.on{display:flex}
   #player{transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .26s ease;will-change:transform}
   #player.enter{transform:translateY(100%);opacity:.4;transition:none}
-  #player.leave{transform:translateY(100%);opacity:0}
+  #player.leave{opacity:0;transition:opacity .22s ease} /* fechar: só fade, sem deslizar (o vídeo travava ao descer) */
   /* minimizar: o player some rápido e o vídeo aparece flutuando no canto (sem animar o iframe, que piscava) */
   #player.shrink{opacity:0;transition:opacity .2s ease-out}
   #player.mini{transition:opacity .3s ease-in-out}
@@ -1255,7 +1255,8 @@ function setMini(){
   updIcons();
 }
 /* animações: o player sobe ao abrir, desce ao minimizar/fechar e o mini player sobe no lugar */
-const ANIM = 260;
+const ANIM = 240;
+if('scrollRestoration' in history) history.scrollRestoration = 'manual'; // voltar no histórico não mexe na rolagem da página atrás do player
 let animT = null;
 function slideIn(){
   const pl = $('player');
